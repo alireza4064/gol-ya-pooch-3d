@@ -41,43 +41,136 @@
     </div>
   </div>
 
-  <!-- ==================== 1. CINEMATIC LOBBY & CHARACTER SELECT ==================== -->
-  <section id="screen-lobby" class="screen-overlay active">
+  <!-- Cinema Toast Banner -->
+  <div id="cinema-toast" class="cinema-toast hidden"></div>
+
+  <!-- ==================== 1. SPLASH / LOADING SCREEN ==================== -->
+  <section id="screen-splash" class="screen-overlay active">
     <div class="lobby-backdrop" style="background-image:url('./assets/room-bg.jpg');"></div>
-    <div class="lobby-card">
-      <div class="lobby-header">
-        <div class="badge-3d">نسخه سینمایی ۳بعدی</div>
-        <h1 class="game-title">گُل یا پوچ</h1>
-        <p class="game-subtitle">میز چوبی، نور گرم قهوه‌خونه و نبرد نگاه‌ها</p>
+    <div class="splash-box">
+      <div class="badge-3d">نسخه سینمایی ۳بعدی</div>
+      <h1 class="game-title splash-title">گُل یا پوچ</h1>
+      <p class="game-subtitle">میز چوبی، نور گرم قهوه‌خونه و نبرد نگاه‌ها</p>
+      <div class="splash-bar-wrap">
+        <div id="splash-bar-fill" class="splash-bar-fill"></div>
       </div>
-
-      <div class="section-label">کاراکتر خودت رو انتخاب کن (حریف هم از بین بقیه می‌شینه روبه‌روت):</div>
-      <div id="char-grid" class="char-grid"></div>
-
-      <div class="lobby-options-row">
-        <div class="opt-group">
-          <span class="opt-label">سطح حریف:</span>
-          <div class="seg-group" id="diff-group">
-            <button type="button" class="seg-btn active" data-diff="easy">معمولی</button>
-            <button type="button" class="seg-btn" data-diff="hard">کارکشته (حرفه‌ای)</button>
-          </div>
-        </div>
-        <div class="opt-group">
-          <span class="opt-label">امتیاز بُرد:</span>
-          <div class="seg-group" id="score-group">
-            <button type="button" class="seg-btn active" data-score="5">۵ امتیاز</button>
-            <button type="button" class="seg-btn" data-score="9">۹ امتیاز</button>
-          </div>
-        </div>
-      </div>
-
-      <button type="button" id="btn-start-3d" class="btn-gold-lg">بشین سر میز و شروع کن!</button>
+      <div class="splash-ver">v1.0.0-3D</div>
     </div>
   </section>
 
-  <!-- ==================== 2. IN-GAME 3D CINEMATIC HUD ==================== -->
+  <!-- ==================== 2. FIRST-TIME PROFILE SETUP ==================== -->
+  <section id="screen-setup" class="screen-overlay hidden">
+    <div class="lobby-backdrop" style="background-image:url('./assets/room-bg.jpg');"></div>
+    <div class="lobby-card compact-card">
+      <div class="badge-3d">خوش اومدی به قهوه‌خونه!</div>
+      <h2 class="modal-title">اسم و کاراکترت رو انتخاب کن</h2>
+      <input id="setup-name-input" type="text" class="cinema-input" maxlength="20" placeholder="مثلاً: علیرضا" />
+      <div id="setup-char-grid" class="char-grid"></div>
+      <button type="button" id="btn-setup-save" class="btn-gold-lg">ورود به بازی</button>
+    </div>
+  </section>
+
+  <!-- ==================== 3. MAIN HOME SCREEN (2D-Style Flow!) ==================== -->
+  <section id="screen-home" class="screen-overlay hidden">
+    <header class="home-top">
+      <button type="button" id="btn-open-profile" class="hud-player me clickable">
+        <img id="home-avatar" src="./assets/char-morteza.jpg" alt="" class="hud-avatar" />
+        <div class="hud-player-meta">
+          <div id="home-player-name" class="hud-name">بازیکن</div>
+          <div id="home-player-stats" class="hud-role">۰ برد · ۰ باخت</div>
+        </div>
+      </button>
+      <div class="hud-right-tools">
+        <button type="button" id="btn-home-sound" class="icon-glass-btn" title="صدا">🔊</button>
+        <button type="button" id="btn-home-settings" class="icon-glass-btn" title="پروفایل و تنظیمات">⚙</button>
+      </div>
+    </header>
+
+    <div class="home-center">
+      <div class="badge-3d">نسخه سینمایی ۳بعدی</div>
+      <h1 class="game-title home-title">گُل یا پوچ</h1>
+      <p class="game-subtitle">کاراکترت رو بردار و سر میز قهوه‌خونه کل‌کل کن!</p>
+      <div class="home-actions">
+        <button type="button" id="btn-home-play" class="btn-gold-lg home-main-btn">شروع بازی</button>
+        <div class="home-secondary-row">
+          <button type="button" id="btn-home-join" class="btn-glass">ورود با کد اتاق</button>
+          <button type="button" id="btn-home-history" class="btn-glass">تاریخچه و آمار</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="home-footer-ver">v1.0.0-3D · Qahveh-Khaneh Edition</div>
+  </section>
+
+  <!-- ==================== 4. GAME MODE SELECT (Online / Bot Tabs) ==================== -->
+  <section id="screen-modes" class="screen-overlay hidden">
+    <div class="lobby-backdrop" style="background-image:url('./assets/room-bg.jpg');"></div>
+    <div class="lobby-card">
+      <div class="card-top-bar">
+        <button type="button" id="btn-modes-back" class="icon-glass-btn">→</button>
+        <h2 class="modal-title">انتخاب حالت بازی</h2>
+        <div style="width:38px;"></div>
+      </div>
+
+      <div class="mode-tabs" id="mode-tabs">
+        <button type="button" class="mode-tab active" data-tab="bot">بازی با ربات (آفلاین)</button>
+        <button type="button" class="mode-tab" data-tab="online">بازی آنلاین (اتاق)</button>
+      </div>
+
+      <div class="mode-cards-grid">
+        <button type="button" class="mode-card" data-mode="1v1">
+          <div class="mc-badge">کلاسیک</div>
+          <div class="mc-title">۱ به ۱ (دونفره)</div>
+          <div class="mc-desc">دوئل رو در رو، ۵ امتیاز</div>
+        </button>
+        <button type="button" class="mode-card" data-mode="2v2">
+          <div class="mc-badge">تیمی</div>
+          <div class="mc-title">۲ به ۲ (چهارنفره)</div>
+          <div class="mc-desc">چالش تیمی، ۷ امتیاز</div>
+        </button>
+        <button type="button" class="mode-card" data-mode="3v3">
+          <div class="mc-badge">حرفه‌ای</div>
+          <div class="mc-title">۳ به ۳ (شش‌نفره)</div>
+          <div class="mc-desc">میز بزرگ قهوه‌خونه، ۹ امتیاز</div>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 5. MATCHMAKING / WAITING ROOM ==================== -->
+  <section id="screen-waiting" class="screen-overlay hidden">
+    <div class="lobby-backdrop" style="background-image:url('./assets/room-bg.jpg');"></div>
+    <div class="lobby-card compact-card">
+      <div class="card-top-bar">
+        <button type="button" id="btn-wait-back" class="icon-glass-btn">→</button>
+        <h2 class="modal-title">در انتظار پیدا کردن حریف...</h2>
+        <div style="width:38px;"></div>
+      </div>
+
+      <div class="vs-roulette">
+        <div class="vs-slot">
+          <img id="wait-me-img" src="./assets/char-morteza.jpg" alt="" />
+          <span id="wait-me-name">شما</span>
+        </div>
+        <div class="vs-badge">VS</div>
+        <div class="vs-slot spinning">
+          <img id="wait-opp-img" src="./assets/char-taghi.jpg" alt="" />
+          <span id="wait-opp-name">در حال جستجو...</span>
+        </div>
+      </div>
+
+      <div class="room-code-box">
+        <span>کد اتاق:</span>
+        <strong id="wait-room-code">GYP-4821</strong>
+        <button type="button" id="btn-copy-code" class="btn-mini">کپی</button>
+      </div>
+
+      <button type="button" id="btn-wait-switch-bot" class="btn-gold-lg">بازی با ربات همین الان</button>
+    </div>
+  </section>
+
+  <!-- ==================== 6. IN-GAME 3D CINEMATIC HUD ==================== -->
   <section id="screen-game" class="screen-overlay hidden">
-    <!-- Top Glassmorphic Bar -->
     <header class="hud-top">
       <div class="hud-player opp">
         <img id="hud-opp-img" src="./assets/char-taghi.jpg" alt="حریف" class="hud-avatar" />
@@ -99,6 +192,10 @@
           <span id="hud-round-tag" class="round-tag">راند ۱</span>
           <span id="hud-timer" class="timer-val">۰۰:۳۰</span>
         </div>
+        <div class="pooch-pill" id="hud-pooch-pill" title="تعداد پوچز باقی‌مانده">
+          <span class="pooch-label">پوچز:</span>
+          <span id="hud-pooch-dots" class="pooch-dots"></span>
+        </div>
       </div>
 
       <div class="hud-right-tools">
@@ -110,21 +207,42 @@
           <img id="hud-me-img" src="./assets/char-morteza.jpg" alt="شما" class="hud-avatar" />
         </div>
         <button type="button" id="btn-sound-3d" class="icon-glass-btn" title="صدا">🔊</button>
+        <button type="button" id="btn-more-3d" class="icon-glass-btn" title="بیشتر">⋮</button>
         <button type="button" id="btn-exit-3d" class="icon-glass-btn danger" title="خروج">✕</button>
       </div>
     </header>
+
+    <!-- 3-dot dropdown (گزارش تخلف) -->
+    <div id="more-menu" class="more-menu hidden">
+      <button type="button" id="btn-report-opp" class="more-menu-item danger">گزارش تخلف حریف</button>
+    </div>
 
     <!-- Opponent Live Speech / Quip Bubble -->
     <div id="opp-speech" class="opp-speech hidden">
       <span id="opp-speech-text">به چشمام نگاه کن... مطمئنی پوچه؟</span>
     </div>
 
-    <!-- Dramatic Close-Up Cut-In (Exact Photo #2 Vibe!) -->
+    <!-- Dramatic Close-Up Cut-In -->
     <div id="reaction-cutin" class="reaction-cutin hidden">
       <div class="cutin-frame">
         <img id="cutin-img" src="./assets/char-taghi.jpg" alt="" />
         <div class="cutin-caption" id="cutin-caption">این دست خالیه پسرجان!</div>
       </div>
+    </div>
+
+    <!-- HEARTBEAT PULSE MONITOR BAR WITH DOUBT ZONE (نوار ضربان قلب با محدوده شک) -->
+    <div id="pulse-meter" class="pulse-meter hidden">
+      <div class="pm-header">
+        <span class="pm-title">نبض حریف</span>
+        <span id="pm-status-tag" class="pm-status-tag">محدوده شک · ممکنه بلوف باشه!</span>
+      </div>
+      <div class="pm-track">
+        <div class="pm-zone calm">آرام</div>
+        <div class="pm-zone doubt">محدوده شک</div>
+        <div class="pm-zone tense">پراسترس</div>
+        <div id="pm-needle" class="pm-needle"></div>
+      </div>
+      <canvas id="pm-ecg" class="pm-ecg" width="260" height="28"></canvas>
     </div>
 
     <!-- Phase Instruction Prompt -->
@@ -133,14 +251,56 @@
       <div id="phase-sub" class="phase-sub">روی دست چپ یا راست روی میز کلیک کن</div>
     </div>
 
-    <!-- Bottom Interactive Controls + 3 Tactical Cards -->
+    <!-- Bottom Interactive Controls + 3 Smart-Balanced Tactical Cards -->
     <footer class="hud-bottom">
       <div id="cards-bar" class="cards-bar"></div>
       <div id="action-controls" class="action-controls"></div>
     </footer>
   </section>
 
-  <!-- ==================== 3. ROUND / MATCH RESULT OVERLAY ==================== -->
+  <!-- ==================== MODALS (Bot Difficulty, Join Code, Profile, Result) ==================== -->
+  <div id="modal-bot-diff" class="result-overlay hidden">
+    <div class="result-card">
+      <h2 class="res-title">سطح ربات رو انتخاب کن</h2>
+      <p class="res-sub">ربات کارکشته می‌تونه با نبض و نگاهش بلوف بزنه!</p>
+      <div class="diff-stack">
+        <button type="button" class="btn-glass diff-choice" data-diff="easy">آسان (تازه‌کار)</button>
+        <button type="button" class="btn-gold-lg diff-choice" data-diff="medium">معمولی (قهوه‌خونه‌ای)</button>
+        <button type="button" class="btn-glass diff-choice danger-border" data-diff="hard">کارکشته (بلوف‌باز حرفه‌ای)</button>
+      </div>
+      <button type="button" id="btn-close-diff" class="btn-mini">انصراف</button>
+    </div>
+  </div>
+
+  <div id="modal-join-code" class="result-overlay hidden">
+    <div class="result-card">
+      <h2 class="res-title">ورود با کد اتاق</h2>
+      <p class="res-sub">کد اتاق دوستت رو وارد کن:</p>
+      <input id="join-code-input" type="text" class="cinema-input" maxlength="10" placeholder="مثلاً: GYP-4821" />
+      <div class="action-controls">
+        <button type="button" id="btn-join-submit" class="btn-gold-lg">ورود به اتاق</button>
+        <button type="button" id="btn-join-cancel" class="btn-glass">بستن</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-profile" class="result-overlay hidden">
+    <div class="result-card wide-card">
+      <h2 class="res-title">پروفایل و تاریخچه</h2>
+      <input id="profile-name-input" type="text" class="cinema-input" maxlength="20" placeholder="نام شما" />
+      <div id="profile-char-grid" class="char-grid"></div>
+      <div id="profile-stats-row" class="stats-row"></div>
+      <div class="history-box">
+        <div class="history-title">آخرین بازی‌ها:</div>
+        <div id="profile-history-list" class="history-list"></div>
+      </div>
+      <div class="action-controls">
+        <button type="button" id="btn-profile-save" class="btn-gold-lg">ذخیره تغییرات</button>
+        <button type="button" id="btn-profile-close" class="btn-glass">بستن</button>
+      </div>
+    </div>
+  </div>
+
   <div id="result-overlay" class="result-overlay hidden">
     <div class="result-card">
       <img id="res-char-img" src="./assets/char-taghi.jpg" alt="" class="res-avatar" />

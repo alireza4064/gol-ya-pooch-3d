@@ -1,5 +1,9 @@
 // Complete Playable 3D Cinematic Gol ya Pooch Engine (Iranian Qahveh-Khaneh Edition)
+// Full 2D-style menus (Splash, First-Time Setup, Home, Online/Bot Mode Tabs, Bot Difficulty Modal,
+// Matchmaking Roulette, Profile & History, Report, Pause-on-Background) + Heartbeat Meter Bar with Doubt Zone!
 import { GolYaPoochScene3D } from './scene3d.js';
+
+const STORAGE_KEY = 'gol_ya_pooch_3d_profile_v1';
 
 const CHARACTERS = [
   {
@@ -52,7 +56,15 @@ const CHARACTERS = [
   },
 ];
 
-// Lightweight Web Audio Persian SFX (works 100% standalone & offline!)
+// 5-Card Pool — 3 Smart-Balanced Random Cards dealt each match (just like 2D!)
+const CARD_POOL = [
+  { id: 'double', name: 'دوبل ۲×', desc: 'امتیاز این راند ۲ برابر', role: 'any' },
+  { id: 'poochReveal', name: 'جفت پوچ', desc: 'یک دست پوچ رو می‌کنه', role: 'guess' },
+  { id: 'swap', name: 'فریب', desc: 'جابه‌جایی مخفی گل', role: 'hide' },
+  { id: 'shield', name: 'سپر بلا', desc: 'جلوگیری از امتیاز حریف', role: 'any' },
+  { id: 'goldTak', name: 'تک‌گُل طلایی', desc: '+۱ امتیاز اضافه روی تک‌گل', role: 'guess' },
+];
+
 class Sfx3D {
   constructor() {
     this.enabled = true;
@@ -67,6 +79,8 @@ class Sfx3D {
     if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
     return this.ctx;
   }
+  suspend() { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {}); }
+  resume() { if (this.enabled && this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); }
   tone(f, d = 0.14, type = 'triangle', g = 0.14, delay = 0, fEnd = null) {
     const c = this._ctx();
     if (!c) return;
@@ -88,21 +102,17 @@ class Sfx3D {
   handTap() { this.tone(180, 0.1, 'sine', 0.2, 0, 90); this.tone(520, 0.06, 'triangle', 0.1, 0.01, 680); }
   hideLock() { this.tone(440, 0.14, 'triangle', 0.14, 0); this.tone(587.3, 0.2, 'triangle', 0.16, 0.09); }
   pooch() { this.tone(360, 0.09, 'sine', 0.16, 0, 620); this.tone(784, 0.16, 'triangle', 0.14, 0.07); }
-  win() {
-    [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => this.tone(n, 0.22, 'triangle', 0.15, i * 0.08));
-  }
+  win() { [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => this.tone(n, 0.22, 'triangle', 0.15, i * 0.08)); }
   lose() {
     this.tone(349, 0.18, 'sawtooth', 0.08, 0, 310);
     this.tone(293, 0.35, 'sawtooth', 0.09, 0.18, 220);
   }
   card() { this.tone(620, 0.12, 'triangle', 0.14, 0, 920); }
   tableHit() {
-    // Punchy wooden table thump (ضربه روی میز)
     this.tone(118, 0.15, 'sine', 0.34, 0, 44);
     this.tone(240, 0.08, 'triangle', 0.16, 0, 72);
   }
   whoosh() {
-    // Fast camera whip-pan air whoosh (ووش دوربین)
     const c = this._ctx();
     if (!c) return;
     const len = Math.floor(c.sampleRate * 0.24);
@@ -119,7 +129,7 @@ class Sfx3D {
     flt.Q.value = 1.6;
     const gn = c.createGain();
     gn.gain.setValueAtTime(0.001, c.currentTime);
-    gn.gain.linearRampToValueAtTime(0.26, c.currentTime + 0.08);
+    gn.gain.linearRampToValueAtTime(0.24, c.currentTime + 0.08);
     gn.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.24);
     src.connect(flt);
     flt.connect(gn);
@@ -127,109 +137,88 @@ class Sfx3D {
     src.start();
   }
   heartbeat(delay = 0, vol = 1.0) {
-    // Deep cinematic "lub-dub" heartbeat (ضربان قلب)
-    this.tone(68, 0.14, 'sine', 0.32 * vol, delay, 36);
-    this.tone(58, 0.16, 'sine', 0.24 * vol, delay + 0.18, 32);
+    this.tone(68, 0.14, 'sine', 0.3 * vol, delay, 36);
+    this.tone(58, 0.16, 'sine', 0.22 * vol, delay + 0.18, 32);
   }
   riser() {
-    // Suspense tension swell (اوج)
-    this.tone(130, 1.25, 'sawtooth', 0.055, 0.05, 390);
-    this.tone(195, 1.25, 'triangle', 0.075, 0.05, 585);
+    this.tone(130, 1.25, 'sawtooth', 0.05, 0.05, 390);
+    this.tone(195, 1.25, 'triangle', 0.07, 0.05, 585);
   }
 }
 
 const $ = (id) => document.getElementById(id);
 const toFa = (v) => String(v).replace(/[0-9]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
-
 const sfx = new Sfx3D();
 let scene3d = null;
 
-// Game State
+// Persistent Profile (Saved in localStorage — never asks name twice!)
+function loadProfile() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {}
+  return null;
+}
+function saveProfile(p) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(p)); } catch {}
+}
+
+let profile = loadProfile();
+
 const state = {
-  myChar: CHARACTERS[1], // Default: Haj Morteza
-  oppChar: CHARACTERS[0], // Default: Agha Taghi
-  difficulty: 'easy',
+  myChar: CHARACTERS[1],
+  oppChar: CHARACTERS[0],
+  modeTab: 'bot', // 'bot' | 'online'
+  gameMode: '1v1', // '1v1' | '2v2' | '3v3'
+  difficulty: 'medium', // 'easy' | 'medium' | 'hard'
   targetScore: 5,
   round: 1,
   myScore: 0,
   oppScore: 0,
-  holder: 'opp', // 'me' | 'opp'
-  phase: 'LOBBY', // 'LOBBY' | 'HIDING' | 'GUESSING' | 'RESULT' | 'GAME_OVER'
-  golHand: null, // 'left' | 'right'
-  openedHands: [], // ['left']
-  selectedHand: null, // 'left' | 'right'
+  holder: 'opp',
+  phase: 'SPLASH',
+  golHand: null,
+  openedHands: [],
+  selectedHand: null,
+  maxPooch: 1,
   multiplier: 1,
-  cards: { double: 1, poochReveal: 1, swap: 1 },
+  shieldActive: false,
+  goldTakActive: false,
+  deck: [], // 3 smart-balanced random cards
   timerSec: 30,
   timerInterval: null,
   botTimeout: null,
+  waitInterval: null,
   pulseTimer: null,
-  roundTellProfile: null, // { leftBpm, rightBpm, leftNervous, rightNervous }
+  ecgRaf: null,
+  ecgPhase: 0,
+  currentBpm: 66,
+  roundTellProfile: null,
 };
 
-function buildRoundTellProfile() {
-  // Subtle psychological pulse tell: NOT 100% obvious — opponent can keep a poker face or bluff!
-  const honestChance = state.difficulty === 'hard' ? 0.6 : 0.74;
-  const isHonest = Math.random() < honestChance;
-  const isDecoyBluff = !isHonest && Math.random() < 0.45;
-  const calmBpm = () => 60 + Math.floor(Math.random() * 9);    // 60–68 BPM (calm)
-  const tenseBpm = () => 82 + Math.floor(Math.random() * 11);  // 82–92 BPM (subtly elevated!)
-
-  let leftBpm = calmBpm();
-  let rightBpm = calmBpm();
-  if (isHonest) {
-    if (state.golHand === 'left') leftBpm = tenseBpm();
-    else rightBpm = tenseBpm();
-  } else if (isDecoyBluff) {
-    // Opponent fakes nervousness on the empty hand!
-    if (state.golHand === 'left') rightBpm = tenseBpm();
-    else leftBpm = tenseBpm();
-  }
-  state.roundTellProfile = {
-    leftBpm,
-    rightBpm,
-    leftNervous: leftBpm >= 80,
-    rightNervous: rightBpm >= 80,
-  };
-}
-
-function stopInspectPulse() {
-  clearInterval(state.pulseTimer);
-  state.pulseTimer = null;
-  if (scene3d) {
-    scene3d.clearAllTremors();
+// ==================== SCREEN ROUTER ====================
+function showScreen(id) {
+  ['screen-splash', 'screen-setup', 'screen-home', 'screen-modes', 'screen-waiting', 'screen-game'].forEach((s) => {
+    $(s).classList.toggle('hidden', s !== id);
+  });
+  if (id === 'screen-home') {
+    syncHomeProfile();
+    if (scene3d) scene3d.setModeView('establishing');
   }
 }
 
-function startInspectPulse(side) {
-  stopInspectPulse();
-  if (!state.roundTellProfile) buildRoundTellProfile();
-  const bpm = side === 'left' ? state.roundTellProfile.leftBpm : state.roundTellProfile.rightBpm;
-  const nervous = side === 'left' ? state.roundTellProfile.leftNervous : state.roundTellProfile.rightNervous;
-  const intervalMs = Math.round(60000 / bpm);
-
-  // Subtle visual tell on the real 3D character + tiny knuckle micro-tremor (not obvious!)
-  if (scene3d) {
-    scene3d.setOpponentMood(nervous ? 'nervous' : 'bluff');
-    scene3d.setHandTremor(`opp_${side}`, nervous ? 0.65 : 0.0);
-  }
-
-  // Quiet atmospheric heartbeat loop while inspecting the opponent's fist
-  const beatVol = nervous ? 0.56 : 0.36;
-  sfx.heartbeat(0.05, beatVol);
-  state.pulseTimer = setInterval(() => {
-    if (state.phase !== 'GUESSING' || state.selectedHand !== side) {
-      stopInspectPulse();
-      return;
-    }
-    sfx.heartbeat(0, beatVol);
-  }, intervalMs);
+function showToast(msg, ms = 2400) {
+  const el = $('cinema-toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => el.classList.add('hidden'), ms);
 }
 
-function renderCharGrid() {
-  const grid = $('char-grid');
+function renderCharSelector(containerId, selectedId, onPick) {
+  const grid = $(containerId);
   grid.innerHTML = CHARACTERS.map((c) => `
-    <div class="char-card ${state.myChar.id === c.id ? 'selected' : ''}" data-char="${c.id}">
+    <div class="char-card ${selectedId === c.id ? 'selected' : ''}" data-char="${c.id}">
       <img src="${c.img}" alt="${c.name}" />
       <div class="char-card-info">
         <div class="char-card-name">${c.name}</div>
@@ -240,13 +229,136 @@ function renderCharGrid() {
   grid.querySelectorAll('.char-card').forEach((el) => {
     el.onclick = () => {
       sfx.click();
-      state.myChar = CHARACTERS.find((c) => c.id === el.dataset.char) || CHARACTERS[0];
-      renderCharGrid();
+      onPick(el.dataset.char);
     };
   });
 }
 
-function showSpeech(text, ms = 3200) {
+function syncHomeProfile() {
+  if (!profile) return;
+  const ch = CHARACTERS.find((c) => c.id === profile.charId) || CHARACTERS[1];
+  state.myChar = ch;
+  $('home-avatar').src = ch.img;
+  $('home-player-name').textContent = profile.name || ch.name;
+  $('home-player-stats').textContent = `${toFa(profile.wins || 0)} برد · ${toFa(profile.losses || 0)} باخت`;
+}
+
+// ==================== HEARTBEAT METER WITH DOUBT ZONE ====================
+function buildRoundTellProfile() {
+  // Subtle psychological pulse: often lands INSIDE or near the Doubt Zone (30%–70%) so player cannot rely 100%!
+  const honestChance = state.difficulty === 'hard' ? 0.58 : state.difficulty === 'medium' ? 0.68 : 0.78;
+  const isHonest = Math.random() < honestChance;
+  const isDecoyBluff = !isHonest && Math.random() < 0.5;
+
+  // Meter scale 0..100: [0..30 Calm] [30..70 DOUBT ZONE!] [70..100 Tense]
+  const calmPos = () => 18 + Math.random() * 24;   // 18–42 (calm or edge of doubt)
+  const tensePos = () => 56 + Math.random() * 28;  // 56–84 (inside doubt or leaning tense!)
+
+  let leftPos = calmPos();
+  let rightPos = calmPos();
+  if (isHonest) {
+    if (state.golHand === 'left') leftPos = tensePos();
+    else rightPos = tensePos();
+  } else if (isDecoyBluff) {
+    if (state.golHand === 'left') rightPos = tensePos();
+    else leftPos = tensePos();
+  } else {
+    // Pure poker face — both hover inside the Doubt Zone!
+    leftPos = 42 + Math.random() * 18;
+    rightPos = 42 + Math.random() * 18;
+  }
+
+  state.roundTellProfile = {
+    leftPos,
+    rightPos,
+    leftBpm: Math.round(56 + leftPos * 0.44),
+    rightBpm: Math.round(56 + rightPos * 0.44),
+  };
+}
+
+function drawEcgWave(bpm) {
+  const canvas = $('pm-ecg');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  state.ecgPhase += (bpm / 60) * 0.055;
+  ctx.strokeStyle = bpm >= 82 ? '#ff8b7d' : bpm >= 70 ? '#f6c86e' : '#65dfb3';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  for (let x = 0; x < w; x++) {
+    const p = ((x / 52) - state.ecgPhase) % 1;
+    const q = p < 0 ? p + 1 : p;
+    let y = h * 0.55;
+    if (q > 0.12 && q < 0.18) y -= 3;
+    else if (q >= 0.24 && q < 0.28) y += 4;
+    else if (q >= 0.28 && q < 0.33) y -= 11;
+    else if (q >= 0.33 && q < 0.38) y += 6;
+    else if (q >= 0.46 && q < 0.56) y -= 3.5;
+    if (x === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  if (state.pulseTimer) {
+    state.ecgRaf = requestAnimationFrame(() => drawEcgWave(state.currentBpm));
+  }
+}
+
+function stopInspectPulse() {
+  clearInterval(state.pulseTimer);
+  state.pulseTimer = null;
+  cancelAnimationFrame(state.ecgRaf);
+  state.ecgRaf = null;
+  $('pulse-meter').classList.add('hidden');
+  if (scene3d) scene3d.clearAllTremors();
+}
+
+function startInspectPulse(side) {
+  stopInspectPulse();
+  if (!state.roundTellProfile) buildRoundTellProfile();
+  const basePos = side === 'left' ? state.roundTellProfile.leftPos : state.roundTellProfile.rightPos;
+  const bpm = side === 'left' ? state.roundTellProfile.leftBpm : state.roundTellProfile.rightBpm;
+  state.currentBpm = bpm;
+  const nervous = basePos >= 64;
+  const inDoubt = basePos >= 30 && basePos <= 70;
+
+  $('pulse-meter').classList.remove('hidden');
+  $('pm-status-tag').textContent = inDoubt
+    ? 'محدوده شک · قابل استناد قطعی نیست!'
+    : nervous ? 'ضربان کمی بالاست (یا بلوفه؟)' : 'نبض نسبتاً آرومه (یا خونسرده؟)';
+
+  const moveNeedle = () => {
+    const jitter = (Math.random() - 0.5) * 11; // subtle live drift so it feels organic & uncertain
+    const pct = Math.max(8, Math.min(92, basePos + jitter));
+    $('pm-needle').style.left = `${pct}%`;
+  };
+  moveNeedle();
+
+  if (scene3d) {
+    scene3d.setOpponentMood(nervous ? 'nervous' : 'bluff');
+    scene3d.setHandTremor(`opp_${side}`, nervous ? 0.65 : 0.0);
+  }
+
+  const beatVol = nervous ? 0.52 : 0.34;
+  const intervalMs = Math.round(60000 / bpm);
+  sfx.heartbeat(0.04, beatVol);
+  state.pulseTimer = setInterval(() => {
+    if (state.phase !== 'GUESSING' || state.selectedHand !== side) {
+      stopInspectPulse();
+      return;
+    }
+    sfx.heartbeat(0, beatVol);
+    moveNeedle();
+  }, intervalMs);
+
+  drawEcgWave(bpm);
+}
+
+// ==================== CINEMA FX HELPERS ====================
+function showSpeech(text, ms = 3000) {
   const box = $('opp-speech');
   $('opp-speech-text').textContent = text;
   box.classList.remove('hidden');
@@ -254,7 +366,7 @@ function showSpeech(text, ms = 3200) {
   showSpeech._t = setTimeout(() => box.classList.add('hidden'), ms);
 }
 
-function showCutIn(caption, ms = 2600) {
+function showCutIn(caption, ms = 2400) {
   const el = $('reaction-cutin');
   $('cutin-img').src = state.oppChar.img;
   $('cutin-caption').textContent = caption;
@@ -276,29 +388,22 @@ function triggerWhipPan(mode, snap = false) {
 
 function playEyeStandoff(badgeText, onDone) {
   const el = $('eye-standoff');
-  if (!el) {
-    if (onDone) onDone();
-    return;
-  }
   $('eye-opp-img').src = state.oppChar.img;
   $('eye-opp-label').textContent = state.oppChar.name;
   $('eye-me-img').src = state.myChar.img;
-  $('eye-me-label').textContent = state.myChar.name;
+  $('eye-me-label').textContent = profile?.name || state.myChar.name;
   $('eye-vs-badge').textContent = badgeText || 'گُل یا پوچ؟!';
   el.classList.remove('hidden');
-
-  // Double heartbeat + tension riser (ضربان قلب + اوج)
-  sfx.heartbeat(0);
-  sfx.heartbeat(0.58);
+  sfx.heartbeat(0, 0.9);
+  sfx.heartbeat(0.56, 0.95);
   sfx.riser();
-
   clearTimeout(playEyeStandoff._t);
   playEyeStandoff._t = setTimeout(() => {
     el.classList.add('hidden');
     sfx.tableHit();
     if (scene3d) scene3d.triggerImpact(0.2);
     if (onDone) onDone();
-  }, 1320);
+  }, 1280);
 }
 
 function pickQuip(kind) {
@@ -306,18 +411,90 @@ function pickQuip(kind) {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
+// ==================== GAMEPLAY HUD, POOCH & SMART 3-CARD DECK ====================
+function dealSmartDeck() {
+  const shuffled = [...CARD_POOL].sort(() => Math.random() - 0.5);
+  state.deck = shuffled.slice(0, 3).map((c) => ({ ...c, used: false }));
+}
+
 function syncHud() {
   $('hud-opp-img').src = state.oppChar.img;
   $('hud-opp-name').textContent = state.oppChar.name;
   $('hud-me-img').src = state.myChar.img;
-  $('hud-me-name').textContent = state.myChar.name;
+  $('hud-me-name').textContent = profile?.name || state.myChar.name;
   $('hud-opp-score').textContent = toFa(state.oppScore);
   $('hud-me-score').textContent = toFa(state.myScore);
   $('hud-opp-role').textContent = state.holder === 'opp' ? 'گل‌دار' : 'حدس‌زننده';
   $('hud-me-role').textContent = state.holder === 'me' ? 'گل‌دار' : 'حدس‌زننده';
+
   const isShah = state.myScore >= state.targetScore - 1 || state.oppScore >= state.targetScore - 1;
   $('hud-round-tag').textContent = isShah ? 'شاه‌گل!' : `راند ${toFa(state.round)}`;
+
+  // Pooch counter dots (تعداد پوچز)
+  const dotsWrap = $('hud-pooch-dots');
+  const usedCount = state.openedHands.length;
+  let dotsHtml = '';
+  for (let i = 0; i < state.maxPooch; i++) {
+    dotsHtml += `<span class="pooch-dot ${i < usedCount ? 'used' : ''}"></span>`;
+  }
+  dotsWrap.innerHTML = dotsHtml;
   renderCards();
+}
+
+function renderCards() {
+  const bar = $('cards-bar');
+  const isGuessing = state.phase === 'GUESSING';
+  const myTurnGuess = isGuessing && state.holder === 'opp';
+  const myTurnHide = isGuessing && state.holder === 'me';
+
+  // Only show usable / remaining cards cleanly (no clutter!)
+  bar.innerHTML = state.deck.map((c) => {
+    if (c.used) return '';
+    const canUse =
+      (c.id === 'double' && isGuessing && state.multiplier === 1 && state.openedHands.length === 0) ||
+      (c.id === 'poochReveal' && myTurnGuess && state.openedHands.length === 0) ||
+      (c.id === 'swap' && myTurnHide && state.openedHands.length === 0) ||
+      (c.id === 'shield' && isGuessing && !state.shieldActive) ||
+      (c.id === 'goldTak' && myTurnGuess && state.openedHands.length === 0 && !state.goldTakActive);
+    return `
+      <button type="button" class="tactical-card" data-card="${c.id}" ${canUse ? '' : 'disabled'}>
+        <span class="tc-name">${c.name}</span>
+        <span class="tc-desc">${c.desc}</span>
+      </button>
+    `;
+  }).join('');
+
+  bar.querySelectorAll('.tactical-card').forEach((btn) => {
+    btn.onclick = () => {
+      const card = state.deck.find((x) => x.id === btn.dataset.card);
+      if (!card || card.used) return;
+      card.used = true;
+      sfx.card();
+      sfx.tableHit();
+      scene3d.triggerImpact(0.14);
+      if (card.id === 'double') {
+        state.multiplier = 2;
+        showSpeech('اوه! امتیاز این راند رو ۲ برابر کردی؟ قبوله!');
+      } else if (card.id === 'poochReveal') {
+        const emptyHand = state.golHand === 'left' ? 'right' : 'left';
+        state.openedHands.push(emptyHand);
+        sync3DHands();
+        showCutIn('ای بابا! دست پوچمو رو کردی!');
+      } else if (card.id === 'swap') {
+        state.golHand = state.golHand === 'left' ? 'right' : 'left';
+        scene3d.triggerWiggle('me_left');
+        scene3d.triggerWiggle('me_right');
+        showSpeech('عه! دستاتو قاطی کردی؟ حواسم هست!');
+      } else if (card.id === 'shield') {
+        state.shieldActive = true;
+        showToast('سپر بلا فعال شد! این راند امتیاز از دست نمی‌دی.');
+      } else if (card.id === 'goldTak') {
+        state.goldTakActive = true;
+        showToast('تک‌گُل طلایی فعال شد! تک‌گل بزنی +۱ امتیاز اضافه می‌گیری.');
+      }
+      syncHud();
+    };
+  });
 }
 
 function startTimer(sec, onExpire) {
@@ -331,6 +508,7 @@ function startTimer(sec, onExpire) {
   };
   update();
   state.timerInterval = setInterval(() => {
+    if (document.hidden) return;
     state.timerSec = Math.max(0, state.timerSec - 1);
     update();
     if (state.timerSec === 0) {
@@ -338,63 +516,6 @@ function startTimer(sec, onExpire) {
       if (onExpire) onExpire();
     }
   }, 1000);
-}
-
-function renderCards() {
-  const bar = $('cards-bar');
-  const canDouble = state.phase === 'GUESSING' && state.cards.double > 0 && state.multiplier === 1 && state.openedHands.length === 0;
-  const canReveal = state.phase === 'GUESSING' && state.holder === 'opp' && state.cards.poochReveal > 0 && state.openedHands.length === 0;
-  const canSwap = state.phase === 'GUESSING' && state.holder === 'me' && state.cards.swap > 0 && state.openedHands.length === 0;
-
-  bar.innerHTML = `
-    <button type="button" class="tactical-card" id="card-double" ${canDouble ? '' : 'disabled'}>
-      <span class="tc-name">دوبل ۲× (${toFa(state.cards.double)})</span>
-      <span class="tc-desc">امتیاز این راند ۲ برابر</span>
-    </button>
-    <button type="button" class="tactical-card" id="card-reveal" ${canReveal ? '' : 'disabled'}>
-      <span class="tc-name">جفت پوچ (${toFa(state.cards.poochReveal)})</span>
-      <span class="tc-desc">یک دست پوچ رو می‌کنه</span>
-    </button>
-    <button type="button" class="tactical-card" id="card-swap" ${canSwap ? '' : 'disabled'}>
-      <span class="tc-name">فریب (${toFa(state.cards.swap)})</span>
-      <span class="tc-desc">جابه‌جایی مخفی گل</span>
-    </button>
-  `;
-
-  $('card-double').onclick = () => {
-    if (!canDouble) return;
-    sfx.card();
-    sfx.tableHit();
-    scene3d.triggerImpact(0.15);
-    state.cards.double--;
-    state.multiplier = 2;
-    showSpeech('اوه! راند رو ۲ برابر کردی؟ قبوله!');
-    renderCards();
-  };
-  $('card-reveal').onclick = () => {
-    if (!canReveal) return;
-    sfx.card();
-    sfx.tableHit();
-    scene3d.triggerImpact(0.16);
-    state.cards.poochReveal--;
-    const emptyHand = state.golHand === 'left' ? 'right' : 'left';
-    state.openedHands.push(emptyHand);
-    sync3DHands();
-    showCutIn('ای بابا! دست پوچمو رو کردی!');
-    renderCards();
-  };
-  $('card-swap').onclick = () => {
-    if (!canSwap) return;
-    sfx.card();
-    sfx.tableHit();
-    scene3d.triggerImpact(0.12);
-    state.cards.swap--;
-    state.golHand = state.golHand === 'left' ? 'right' : 'left';
-    scene3d.triggerWiggle('me_left');
-    scene3d.triggerWiggle('me_right');
-    showSpeech('عه! دستاتو قاطی کردی؟ حواسم هست!');
-    renderCards();
-  };
 }
 
 function sync3DHands() {
@@ -427,6 +548,21 @@ function sync3DHands() {
   scene3d.updateHands(hMap, interactive, selKey);
 }
 
+function startMatch() {
+  clearInterval(state.waitInterval);
+  const others = CHARACTERS.filter((c) => c.id !== state.myChar.id);
+  state.oppChar = others[Math.floor(Math.random() * others.length)];
+  scene3d.setOpponentCharacter(state.oppChar.id);
+  state.targetScore = state.gameMode === '3v3' ? 9 : state.gameMode === '2v2' ? 7 : 5;
+  state.round = 1;
+  state.myScore = 0;
+  state.oppScore = 0;
+  state.holder = Math.random() < 0.5 ? 'me' : 'opp';
+  dealSmartDeck();
+  showScreen('screen-game');
+  startRound();
+}
+
 function startRound() {
   clearTimeout(state.botTimeout);
   stopInspectPulse();
@@ -435,9 +571,12 @@ function startRound() {
   state.openedHands = [];
   state.selectedHand = null;
   state.multiplier = 1;
+  state.shieldActive = false;
+  state.goldTakActive = false;
   state.roundTellProfile = null;
-  if (scene3d) scene3d.setOpponentMood('idle');
   $('result-overlay').classList.add('hidden');
+  $('more-menu').classList.add('hidden');
+  if (scene3d) scene3d.setOpponentMood('idle');
   syncHud();
 
   if (state.holder === 'me') {
@@ -456,7 +595,7 @@ function startRound() {
     $('phase-sub').textContent = 'حواست به دست‌ها و نگاهش باشه!';
     $('action-controls').innerHTML = '';
     sync3DHands();
-    showCutIn(pickQuip('hide'), 2400);
+    showCutIn(pickQuip('hide'), 2200);
     startTimer(10);
     state.botTimeout = setTimeout(() => {
       state.golHand = Math.random() < 0.5 ? 'left' : 'right';
@@ -464,7 +603,7 @@ function startRound() {
       scene3d.triggerWiggle('opp_left');
       scene3d.triggerWiggle('opp_right');
       enterGuessingPhase();
-    }, 2400);
+    }, 2300);
   }
 }
 
@@ -486,11 +625,10 @@ function enterGuessingPhase() {
 
   if (state.holder === 'opp') {
     $('phase-title').textContent = 'نوبت حدس توئه! گُل تو کدوم دسته؟';
-    $('phase-sub').textContent = 'روی یکی از مشت‌های حریف روی میز کلیک کن';
+    $('phase-sub').textContent = 'روی یکی از مشت‌های حریف کلیک کن تا نبضش رو بسنجی';
     $('action-controls').innerHTML = '';
     startTimer(30, () => finishRound('opp', 1, 'وقتت تموم شد! امتیاز به حریف رسید.'));
 
-    // Opponent randomly wiggles a hand to bluff!
     state.botTimeout = setTimeout(() => {
       if (state.phase !== 'GUESSING') return;
       const decoy = Math.random() < 0.5 ? 'opp_left' : 'opp_right';
@@ -508,18 +646,18 @@ function enterGuessingPhase() {
       showSpeech('ها؟ چرا اون دستت تکون خورد؟!');
     };
     startTimer(20);
-    // Bot thinks & guesses with suspense!
-    state.botTimeout = setTimeout(() => botMakeGuess(), state.difficulty === 'hard' ? 2800 : 3400);
+    const delay = state.difficulty === 'hard' ? 2900 : 3500;
+    state.botTimeout = setTimeout(() => botMakeGuess(), delay);
   }
 }
 
 function botMakeGuess() {
   if (state.phase !== 'GUESSING' || state.holder !== 'me') return;
   const closed = ['left', 'right'].filter((h) => !state.openedHands.includes(h));
-  const smartChance = state.difficulty === 'hard' ? 0.58 : 0.45;
+  const smartChance = state.difficulty === 'hard' ? 0.6 : state.difficulty === 'medium' ? 0.5 : 0.4;
   const pickGol = Math.random() < smartChance;
   const guess = pickGol && closed.includes(state.golHand) ? state.golHand : closed[Math.floor(Math.random() * closed.length)];
-  const sayGol = closed.length === 1 || Math.random() < 0.65;
+  const sayGol = closed.length === 1 || Math.random() < 0.64;
 
   if (sayGol) {
     clearInterval(state.timerInterval);
@@ -533,15 +671,15 @@ function botMakeGuess() {
       }
     });
   } else {
-    // Bot guessed Pooch
     if (guess !== state.golHand) {
       sfx.pooch();
       sfx.tableHit();
       scene3d.triggerImpact(0.12);
       state.openedHands.push(guess);
+      syncHud();
       sync3DHands();
       showSpeech('این یکی پوچ بود! پس گُل تو اون یکی دسته!');
-      state.botTimeout = setTimeout(() => botMakeGuess(), 1800);
+      state.botTimeout = setTimeout(() => botMakeGuess(), 2100);
     } else {
       finishRound('me', 1 * state.multiplier, `${state.oppChar.name} گُل رو پوچ اعلام کرد و سوخت!`);
     }
@@ -566,9 +704,9 @@ function handleHandClick(handKey) {
     sync3DHands();
     scene3d.setModeView(side === 'left' ? 'zoom_opp_left' : 'zoom_opp_right');
     startInspectPulse(side);
-    const outOfPooch = state.openedHands.length >= 1;
+    const outOfPooch = state.openedHands.length >= state.maxPooch;
     $('phase-title').textContent = side === 'left' ? 'دست چپ حریف رو انتخاب کردی' : 'دست راست حریف رو انتخاب کردی';
-    $('phase-sub').textContent = outOfPooch ? 'فقط همین یک دست مونده — باید بگی گُل!' : 'خوب گوش بده به ضربان قلبش و به نگاهش دقت کن... گُله یا پوچ؟';
+    $('phase-sub').textContent = outOfPooch ? 'تعداد پوچز‌هات تموم شده — باید بگی گُل!' : 'نوار نبضش رو ببین (حواست به محدوده شک باشه!)';
     $('action-controls').innerHTML = `
       <button type="button" id="btn-pick-gol" class="btn-action btn-gol">گُله!</button>
       ${outOfPooch ? '' : '<button type="button" id="btn-pick-pooch" class="btn-action btn-pooch">پوچه!</button>'}
@@ -583,7 +721,10 @@ function handleHandClick(handKey) {
       const badge = isShah ? 'شاه‌گُل!' : isTak ? 'تک گُل!' : 'گُل یا پوچ؟!';
       playEyeStandoff(badge, () => {
         if (side === state.golHand) {
-          finishRound('me', (isTak ? 2 : 1) * state.multiplier, isTak ? 'تک گُل زدی! ۲ امتیاز شیرین گرفتی!' : 'گُل رو پیدا کردی و امتیاز گرفتی!');
+          const bonus = isTak && state.goldTakActive ? 1 : 0;
+          const pts = ((isTak ? 2 : 1) + bonus) * state.multiplier;
+          if (isTak && profile) { profile.takGols = (profile.takGols || 0) + 1; saveProfile(profile); }
+          finishRound('me', pts, isTak ? `تک گُل زدی! ${toFa(pts)} امتیاز شیرین گرفتی!` : 'گُل رو پیدا کردی و امتیاز گرفتی!');
         } else {
           finishRound('opp', 1 * state.multiplier, 'اوه! خالی بود! حریف امتیاز این راند رو گرفت.');
         }
@@ -600,8 +741,8 @@ function handleHandClick(handKey) {
           state.selectedHand = null;
           scene3d.setOpponentMood('nervous');
           scene3d.setModeView('over_shoulder');
+          syncHud();
           sync3DHands();
-          renderCards();
           showCutIn('ای وای! این یکی پوچ بود!', 2000);
           $('phase-title').textContent = 'آفرین! پوچ بود! حالا دست دیگه رو بزن';
           $('action-controls').innerHTML = '';
@@ -628,8 +769,16 @@ function finishRound(winner, pts, desc) {
   clearTimeout(state.botTimeout);
   state.phase = 'RESULT';
   state.selectedHand = null;
-  if (winner === 'me') state.myScore += pts;
-  else state.oppScore += pts;
+
+  let finalPts = pts;
+  let finalDesc = desc;
+  if (winner === 'opp' && state.shieldActive) {
+    finalPts = 0;
+    finalDesc = 'سپر بلا نجاتت داد! حریف امتیازی نگرفت.';
+  }
+
+  if (winner === 'me') state.myScore += finalPts;
+  else state.oppScore += finalPts;
 
   syncHud();
   sync3DHands();
@@ -637,68 +786,226 @@ function finishRound(winner, pts, desc) {
   scene3d.setModeView('establishing');
 
   const isOver = state.myScore >= state.targetScore || state.oppScore >= state.targetScore;
-  if (isOver) state.phase = 'GAME_OVER';
+  if (isOver) {
+    state.phase = 'GAME_OVER';
+    if (profile) {
+      const iWon = state.myScore >= state.targetScore;
+      profile.wins = (profile.wins || 0) + (iWon ? 1 : 0);
+      profile.losses = (profile.losses || 0) + (iWon ? 0 : 1);
+      profile.history = [
+        { opp: state.oppChar.name, myScore: state.myScore, oppScore: state.oppScore, win: iWon, mode: state.gameMode },
+        ...(profile.history || []).slice(0, 14),
+      ];
+      saveProfile(profile);
+    }
+  }
 
   if (winner === 'me') sfx.win();
   else sfx.lose();
 
-  showCutIn(pickQuip(winner === 'me' ? 'lose' : 'win'), 2600);
+  showCutIn(pickQuip(winner === 'me' ? 'lose' : 'win'), 2400);
 
   setTimeout(() => {
     $('res-char-img').src = winner === 'me' ? state.myChar.img : state.oppChar.img;
     $('res-title').textContent = isOver
       ? (state.myScore >= state.targetScore ? 'قهرمان میز شدی!' : `${state.oppChar.name} بُرد!`)
       : (winner === 'me' ? 'دست خوش!' : 'نشد که بشه!');
-    $('res-sub').textContent = desc;
+    $('res-sub').textContent = finalDesc;
     $('res-score-line').textContent = `شما ${toFa(state.myScore)} — ${toFa(state.oppScore)} ${state.oppChar.name}`;
-    $('btn-res-continue').textContent = isOver ? 'بازی جدید' : 'راند بعدی';
+    $('btn-res-continue').textContent = isOver ? 'بازگشت به منو' : 'راند بعدی';
     $('result-overlay').classList.remove('hidden');
   }, 950);
 }
 
-// ==================== INIT ====================
+// ==================== WAITING ROOM ROULETTE ====================
+function openWaitingRoom(customCode = null) {
+  showScreen('screen-waiting');
+  $('wait-me-img').src = state.myChar.img;
+  $('wait-me-name').textContent = profile?.name || state.myChar.name;
+  $('wait-room-code').textContent = customCode || `GYP-${Math.floor(1000 + Math.random() * 9000)}`;
+
+  const pool = CHARACTERS.filter((c) => c.id !== state.myChar.id);
+  let idx = 0;
+  clearInterval(state.waitInterval);
+  state.waitInterval = setInterval(() => {
+    const c = pool[idx % pool.length];
+    $('wait-opp-img').src = c.img;
+    $('wait-opp-name').textContent = `${c.name}...`;
+    idx++;
+  }, 190);
+}
+
+// ==================== PROFILE MODAL ====================
+function openProfileModal() {
+  if (!profile) return;
+  let draftChar = profile.charId || 'morteza';
+  $('profile-name-input').value = profile.name || '';
+  const redraw = () => renderCharSelector('profile-char-grid', draftChar, (id) => { draftChar = id; redraw(); });
+  redraw();
+
+  $('profile-stats-row').innerHTML = `
+    <span class="stat-chip">برد: ${toFa(profile.wins || 0)}</span>
+    <span class="stat-chip">باخت: ${toFa(profile.losses || 0)}</span>
+    <span class="stat-chip">تک‌گل: ${toFa(profile.takGols || 0)}</span>
+  `;
+  const hist = profile.history || [];
+  $('profile-history-list').innerHTML = hist.length
+    ? hist.map((h) => `
+        <div class="history-item ${h.win ? 'win' : 'lose'}">
+          <span>${h.win ? 'برد' : 'باخت'} مقابل ${h.opp} (${h.mode})</span>
+          <strong>${toFa(h.myScore)} - ${toFa(h.oppScore)}</strong>
+        </div>
+      `).join('')
+    : '<div style="opacity:0.6;text-align:center;">هنوز بازی ثبت نشده!</div>';
+
+  $('modal-profile').classList.remove('hidden');
+  $('btn-profile-save').onclick = () => {
+    sfx.click();
+    profile.name = $('profile-name-input').value.trim() || 'بازیکن';
+    profile.charId = draftChar;
+    saveProfile(profile);
+    syncHomeProfile();
+    $('modal-profile').classList.add('hidden');
+    showToast('پروفایل ذخیره شد!');
+  };
+}
+
+// ==================== INIT & EVENT WIRING ====================
 window.addEventListener('DOMContentLoaded', () => {
   scene3d = new GolYaPoochScene3D($('scene-canvas'), handleHandClick);
-  renderCharGrid();
+  scene3d.setOpponentCharacter('taghi');
 
-  $('diff-group').querySelectorAll('.seg-btn').forEach((b) => {
-    b.onclick = () => {
-      sfx.click();
-      $('diff-group').querySelectorAll('.seg-btn').forEach((x) => x.classList.remove('active'));
-      b.classList.add('active');
-      state.difficulty = b.dataset.diff;
-    };
-  });
-  $('score-group').querySelectorAll('.seg-btn').forEach((b) => {
-    b.onclick = () => {
-      sfx.click();
-      $('score-group').querySelectorAll('.seg-btn').forEach((x) => x.classList.remove('active'));
-      b.classList.add('active');
-      state.targetScore = Number(b.dataset.score);
-    };
+  // Auto-pause audio & 3D render when app goes to background (just like 2D!)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (scene3d) scene3d.paused = true;
+      sfx.suspend();
+    } else {
+      if (scene3d) scene3d.paused = false;
+      sfx.resume();
+    }
   });
 
-  $('btn-start-3d').onclick = () => {
+  // 1. Splash loading animation -> First-Time Setup OR Main Home
+  let pct = 15;
+  const splashTimer = setInterval(() => {
+    pct = Math.min(100, pct + 22);
+    $('splash-bar-fill').style.width = `${pct}%`;
+    if (pct >= 100) {
+      clearInterval(splashTimer);
+      setTimeout(() => {
+        if (!profile) {
+          let setupChar = 'morteza';
+          const redraw = () => renderCharSelector('setup-char-grid', setupChar, (id) => { setupChar = id; redraw(); });
+          redraw();
+          showScreen('screen-setup');
+          $('btn-setup-save').onclick = () => {
+            sfx.click();
+            const nm = $('setup-name-input').value.trim() || 'حاج مرتضی';
+            profile = { name: nm, charId: setupChar, wins: 0, losses: 0, takGols: 0, history: [] };
+            saveProfile(profile);
+            showScreen('screen-home');
+          };
+        } else {
+          showScreen('screen-home');
+        }
+      }, 280);
+    }
+  }, 180);
+
+  // Home Buttons
+  $('btn-home-play').onclick = () => { sfx.click(); showScreen('screen-modes'); };
+  $('btn-home-join').onclick = () => { sfx.click(); $('modal-join-code').classList.remove('hidden'); };
+  $('btn-home-history').onclick = () => { sfx.click(); openProfileModal(); };
+  $('btn-open-profile').onclick = () => { sfx.click(); openProfileModal(); };
+  $('btn-home-settings').onclick = () => { sfx.click(); openProfileModal(); };
+  $('btn-profile-close').onclick = () => { sfx.click(); $('modal-profile').classList.add('hidden'); };
+
+  // Join by Code Modal
+  $('btn-join-cancel').onclick = () => { sfx.click(); $('modal-join-code').classList.add('hidden'); };
+  $('btn-join-submit').onclick = () => {
     sfx.click();
-    const others = CHARACTERS.filter((c) => c.id !== state.myChar.id);
-    state.oppChar = others[Math.floor(Math.random() * others.length)];
-    scene3d.setOpponentCharacter(state.oppChar.id);
-    state.round = 1;
-    state.myScore = 0;
-    state.oppScore = 0;
-    state.holder = Math.random() < 0.5 ? 'me' : 'opp';
-    state.cards = { double: 1, poochReveal: 1, swap: 1 };
-    $('screen-lobby').classList.add('hidden');
-    $('screen-game').classList.remove('hidden');
-    startRound();
+    const code = $('join-code-input').value.trim().toUpperCase() || 'GYP-4821';
+    $('modal-join-code').classList.add('hidden');
+    openWaitingRoom(code);
+  };
+
+  // Mode Select Screen (Online / Bot Tabs)
+  $('btn-modes-back').onclick = () => { sfx.click(); showScreen('screen-home'); };
+  $('mode-tabs').querySelectorAll('.mode-tab').forEach((t) => {
+    t.onclick = () => {
+      sfx.click();
+      $('mode-tabs').querySelectorAll('.mode-tab').forEach((x) => x.classList.remove('active'));
+      t.classList.add('active');
+      state.modeTab = t.dataset.tab;
+    };
+  });
+  document.querySelectorAll('.mode-card').forEach((card) => {
+    card.onclick = () => {
+      sfx.click();
+      state.gameMode = card.dataset.mode;
+      if (state.modeTab === 'bot') {
+        $('modal-bot-diff').classList.remove('hidden');
+      } else {
+        openWaitingRoom();
+      }
+    };
+  });
+
+  // Bot Difficulty Modal
+  document.querySelectorAll('.diff-choice').forEach((b) => {
+    b.onclick = () => {
+      sfx.click();
+      state.difficulty = b.dataset.diff;
+      $('modal-bot-diff').classList.add('hidden');
+      startMatch();
+    };
+  });
+  $('btn-close-diff').onclick = () => { sfx.click(); $('modal-bot-diff').classList.add('hidden'); };
+
+  // Waiting Room Buttons
+  $('btn-wait-back').onclick = () => {
+    sfx.click();
+    clearInterval(state.waitInterval);
+    showScreen('screen-modes');
+  };
+  $('btn-copy-code').onclick = () => {
+    sfx.click();
+    navigator.clipboard?.writeText($('wait-room-code').textContent).catch(() => {});
+    showToast('کد اتاق کپی شد!');
+  };
+  $('btn-wait-switch-bot').onclick = () => {
+    sfx.click();
+    clearInterval(state.waitInterval);
+    $('modal-bot-diff').classList.remove('hidden');
+  };
+
+  // In-Game Top Tools
+  const toggleSound = () => {
+    sfx.enabled = !sfx.enabled;
+    const ico = sfx.enabled ? '🔊' : '🔇';
+    $('btn-sound-3d').textContent = ico;
+    $('btn-home-sound').textContent = ico;
+    if (sfx.enabled) sfx.click();
+  };
+  $('btn-sound-3d').onclick = toggleSound;
+  $('btn-home-sound').onclick = toggleSound;
+
+  $('btn-more-3d').onclick = () => {
+    sfx.click();
+    $('more-menu').classList.toggle('hidden');
+  };
+  $('btn-report-opp').onclick = () => {
+    sfx.click();
+    $('more-menu').classList.add('hidden');
+    showToast('خیالت تخت، گزارشت ثبت شد و پیگیری می‌شه!');
   };
 
   $('btn-res-continue').onclick = () => {
     sfx.click();
     if (state.phase === 'GAME_OVER') {
       $('result-overlay').classList.add('hidden');
-      $('screen-game').classList.add('hidden');
-      $('screen-lobby').classList.remove('hidden');
+      showScreen('screen-home');
       return;
     }
     state.round += 1;
@@ -706,19 +1013,13 @@ window.addEventListener('DOMContentLoaded', () => {
     startRound();
   };
 
-  $('btn-sound-3d').onclick = () => {
-    sfx.enabled = !sfx.enabled;
-    $('btn-sound-3d').textContent = sfx.enabled ? '🔊' : '🔇';
-    if (sfx.enabled) sfx.click();
-  };
-
   $('btn-exit-3d').onclick = () => {
     stopInspectPulse();
     sfx.click();
     clearInterval(state.timerInterval);
     clearTimeout(state.botTimeout);
-    $('screen-game').classList.add('hidden');
     $('result-overlay').classList.add('hidden');
-    $('screen-lobby').classList.remove('hidden');
+    $('more-menu').classList.add('hidden');
+    showScreen('screen-home');
   };
 });
