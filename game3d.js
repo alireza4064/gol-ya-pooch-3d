@@ -69,6 +69,50 @@ class Sfx3D {
   constructor() {
     this.enabled = true;
     this.ctx = null;
+    this.bgmKey = null;
+    this.bgmTracks = {
+      home: this._makeTrack('./assets/audio/persian-santur.ogg', 0.42),
+      waiting: this._makeTrack('./assets/audio/waiting-epic-mix.mp3', 0.34),
+      gameplay: this._makeTrack('./assets/audio/gameplay-epic-mix.mp3', 0.28),
+    };
+    this.clips = {
+      coin: new Audio('./assets/audio/coin-drop.ogg'),
+      cheer: new Audio('./assets/audio/crowd-cheer.ogg'),
+      applause: new Audio('./assets/audio/crowd-applause.ogg'),
+      sad: new Audio('./assets/audio/sad-trombone.ogg'),
+    };
+    this.clips.coin.volume = 0.65;
+    this.clips.cheer.volume = 0.55;
+    this.clips.applause.volume = 0.45;
+    this.clips.sad.volume = 0.55;
+  }
+  _makeTrack(src, vol) {
+    const a = new Audio(src);
+    a.loop = true;
+    a.volume = vol;
+    return a;
+  }
+  playBgm(key) {
+    if (this.bgmKey === key) {
+      if (this.enabled && this.bgmTracks[key]?.paused) {
+        this.bgmTracks[key].play().catch(() => {});
+      }
+      return;
+    }
+    Object.entries(this.bgmTracks).forEach(([k, a]) => {
+      if (k !== key) { a.pause(); a.currentTime = 0; }
+    });
+    this.bgmKey = key;
+    if (this.enabled && this.bgmTracks[key]) {
+      this.bgmTracks[key].play().catch(() => {});
+    }
+  }
+  _playClip(name) {
+    if (!this.enabled || !this.clips[name]) return;
+    try {
+      this.clips[name].currentTime = 0;
+      this.clips[name].play().catch(() => {});
+    } catch {}
   }
   _ctx() {
     if (!this.enabled) return null;
@@ -79,8 +123,22 @@ class Sfx3D {
     if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
     return this.ctx;
   }
-  suspend() { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {}); }
-  resume() { if (this.enabled && this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); }
+  suspend() {
+    if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
+    Object.values(this.bgmTracks).forEach((a) => a.pause());
+  }
+  resume() {
+    if (!this.enabled) return;
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    if (this.bgmKey && this.bgmTracks[this.bgmKey]) {
+      this.bgmTracks[this.bgmKey].play().catch(() => {});
+    }
+  }
+  setEnabled(on) {
+    this.enabled = on;
+    if (!on) this.suspend();
+    else this.resume();
+  }
   tone(f, d = 0.14, type = 'triangle', g = 0.14, delay = 0, fEnd = null) {
     const c = this._ctx();
     if (!c) return;
@@ -100,12 +158,16 @@ class Sfx3D {
   }
   click() { this.tone(540, 0.06, 'triangle', 0.12, 0, 290); }
   handTap() { this.tone(180, 0.1, 'sine', 0.2, 0, 90); this.tone(520, 0.06, 'triangle', 0.1, 0.01, 680); }
-  hideLock() { this.tone(440, 0.14, 'triangle', 0.14, 0); this.tone(587.3, 0.2, 'triangle', 0.16, 0.09); }
+  hideLock() { this._playClip('coin'); this.tone(440, 0.14, 'triangle', 0.12, 0); }
   pooch() { this.tone(360, 0.09, 'sine', 0.16, 0, 620); this.tone(784, 0.16, 'triangle', 0.14, 0.07); }
-  win() { [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => this.tone(n, 0.22, 'triangle', 0.15, i * 0.08)); }
+  win() {
+    this._playClip('cheer');
+    this._playClip('applause');
+    [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => this.tone(n, 0.2, 'triangle', 0.1, i * 0.08));
+  }
   lose() {
-    this.tone(349, 0.18, 'sawtooth', 0.08, 0, 310);
-    this.tone(293, 0.35, 'sawtooth', 0.09, 0.18, 220);
+    this._playClip('sad');
+    this.tone(293, 0.3, 'sawtooth', 0.06, 0.12, 220);
   }
   card() { this.tone(620, 0.12, 'triangle', 0.14, 0, 920); }
   tableHit() {
@@ -201,9 +263,14 @@ function showScreen(id) {
   ['screen-splash', 'screen-setup', 'screen-home', 'screen-modes', 'screen-waiting', 'screen-game'].forEach((s) => {
     $(s).classList.toggle('hidden', s !== id);
   });
-  if (id === 'screen-home') {
-    syncHomeProfile();
+  if (id === 'screen-home' || id === 'screen-modes' || id === 'screen-setup') {
+    if (id === 'screen-home') syncHomeProfile();
     if (scene3d) scene3d.setModeView('establishing');
+    sfx.playBgm('home');
+  } else if (id === 'screen-waiting') {
+    sfx.playBgm('waiting');
+  } else if (id === 'screen-game') {
+    sfx.playBgm('gameplay');
   }
 }
 
@@ -980,9 +1047,16 @@ window.addEventListener('DOMContentLoaded', () => {
     $('modal-bot-diff').classList.remove('hidden');
   };
 
+  // Unlock real Persian BGM on first user tap/click (browser autoplay policy)
+  const unlockBgm = () => {
+    if (sfx.enabled && sfx.bgmKey) sfx.playBgm(sfx.bgmKey);
+    window.removeEventListener('pointerdown', unlockBgm);
+  };
+  window.addEventListener('pointerdown', unlockBgm, { passive: true });
+
   // In-Game Top Tools
   const toggleSound = () => {
-    sfx.enabled = !sfx.enabled;
+    sfx.setEnabled(!sfx.enabled);
     const ico = sfx.enabled ? '🔊' : '🔇';
     $('btn-sound-3d').textContent = ico;
     $('btn-home-sound').textContent = ico;

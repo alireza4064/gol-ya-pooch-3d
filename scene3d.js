@@ -2,6 +2,7 @@
 // Persian Estekan Tea Glass, 2.5D Volumetric Curved Photorealistic Iranian Opponent,
 // & Anatomically Natural Sculpted 3D Hands (Proper Closed Fist <-> Palm-Up Open + Golden Gol Coin!)
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 export class GolYaPoochScene3D {
   constructor(canvas, onHandClick) {
@@ -48,6 +49,8 @@ export class GolYaPoochScene3D {
     this.handMeshes = {};
     this.clickableMeshes = [];
     this.texLoader = new THREE.TextureLoader();
+    this.gltfLoader = new GLTFLoader();
+    this.oppModelGroup = null;
 
     this._buildRoomAndLights();
     this._buildWoodenTable();
@@ -312,7 +315,36 @@ export class GolYaPoochScene3D {
       this.handMeshes.opp_left.sleeveMat.color.setHex(hex);
       this.handMeshes.opp_right.sleeveMat.color.setHex(hex);
     }
+
+    // Automatically load a real sculpted 3D .glb character if present in ./assets/models/char-<id>.glb!
+    if (this.oppModelGroup) {
+      this.oppGroup.remove(this.oppModelGroup);
+      this.oppModelGroup = null;
+    }
+    this.oppMesh.visible = true;
     this.setOpponentTexture(`./assets/char-${charId}.jpg`);
+
+    const glbPath = `./assets/models/char-${charId}.glb`;
+    fetch(glbPath, { method: 'HEAD' }).then((r) => {
+      if (!r.ok) return;
+      this.gltfLoader.load(glbPath, (gltf) => {
+        const model = gltf.scene;
+        const box = new THREE.Box3().setFromObject(model);
+        const size = box.getSize(new THREE.Vector3());
+        const scale = 2.05 / Math.max(size.y, 0.001);
+        model.scale.setScalar(scale);
+        box.setFromObject(model);
+        const center = box.getCenter(new THREE.Vector3());
+        model.position.set(-center.x, -center.y, -center.z);
+        model.traverse((n) => {
+          if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; }
+        });
+        this.oppModelGroup = new THREE.Group();
+        this.oppModelGroup.add(model);
+        this.oppGroup.add(this.oppModelGroup);
+        this.oppMesh.visible = false; // Hide 2.5D fallback once real 3D GLB mesh loads!
+      });
+    }).catch(() => {});
   }
 
   setOpponentTexture(imgPath) {
