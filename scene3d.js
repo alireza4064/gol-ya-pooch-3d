@@ -331,18 +331,20 @@ export class GolYaPoochScene3D {
         const model = gltf.scene;
         const box = new THREE.Box3().setFromObject(model);
         const size = box.getSize(new THREE.Vector3());
-        const scale = 2.05 / Math.max(size.y, 0.001);
+        const scale = 2.38 / Math.max(size.y, 0.001);
         model.scale.setScalar(scale);
         box.setFromObject(model);
         const center = box.getCenter(new THREE.Vector3());
-        model.position.set(-center.x, -center.y, -center.z);
+        // Tuck lower base neatly behind the wooden gameplay table edge & square face toward camera!
+        model.position.set(-center.x, -center.y - 0.36, -center.z + 0.08);
+        model.rotation.y = 0.22;
         model.traverse((n) => {
           if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; }
         });
         this.oppModelGroup = new THREE.Group();
         this.oppModelGroup.add(model);
         this.oppGroup.add(this.oppModelGroup);
-        this.oppMesh.visible = false; // Hide 2.5D fallback once real 3D GLB mesh loads!
+        this.oppMesh.visible = false;
       });
     }).catch(() => {});
   }
@@ -369,95 +371,90 @@ export class GolYaPoochScene3D {
 
   _createSculptedHand(key, sleeveColorHex, isOpponent) {
     const root = new THREE.Group();
-    const isLeft = key.endsWith('left');
-    // Thumb always faces INWARD toward the center of the table!
-    const thumbSide = isLeft ? 1 : -1;
+    const isLeftSlot = key.endsWith('left');
+    // Anatomically: player's left slot = left hand; opponent's left slot (screen left) = opponent's RIGHT hand!
+    const isLeftMesh = isOpponent ? !isLeftSlot : isLeftSlot;
+    const glbFile = isLeftMesh ? './assets/models/hand-left.glb' : './assets/models/hand-right.glb';
     const dir = isOpponent ? 1 : -1;
 
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0xdba078, roughness: 0.52, metalness: 0.03 });
-    const knuckleMat = new THREE.MeshStandardMaterial({ color: 0xc98a63, roughness: 0.58, metalness: 0.03 });
-    const sleeveMat = new THREE.MeshStandardMaterial({ color: sleeveColorHex, roughness: 0.78 });
-    const cuffMat = new THREE.MeshStandardMaterial({ color: 0x2a1c14, roughness: 0.85 });
+    const skinMat = new THREE.MeshStandardMaterial({
+      color: 0xdba078,
+      emissive: 0x2b1408,
+      emissiveIntensity: 0.34,
+      roughness: 0.58,
+      metalness: 0.03,
+      side: THREE.DoubleSide,
+    });
+    const sleeveMat = new THREE.MeshStandardMaterial({ color: sleeveColorHex, roughness: 0.8 });
+    const cuffMat = new THREE.MeshStandardMaterial({ color: 0x261810, roughness: 0.88 });
     const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd46b, transparent: true, opacity: 0.0, side: THREE.DoubleSide });
 
-    // Forearm & rolled shirt sleeve resting naturally on the table edge
-    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.18, 0.82, 20), sleeveMat);
+    // Slim forearm & rolled shirt sleeve transitioning smoothly into the real 3D wrist
+    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.145, 0.8, 20), sleeveMat);
     sleeve.rotation.x = Math.PI / 2;
-    sleeve.position.set(0, 0.135, -dir * 0.56);
+    sleeve.position.set(0, 0.165, -dir * 0.44);
     sleeve.castShadow = true;
     root.add(sleeve);
 
-    // Rolled sleeve cuff fold
-    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.028, 10, 20), cuffMat);
-    cuff.position.set(0, 0.135, -dir * 0.18);
+    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.108, 0.02, 10, 20), cuffMat);
+    cuff.position.set(0, 0.165, -dir * 0.06);
     root.add(cuff);
 
-    const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.13, 0.28, 18), skinMat);
-    wrist.rotation.x = Math.PI / 2;
-    wrist.position.set(0, 0.125, -dir * 0.1);
-    wrist.castShadow = true;
-    root.add(wrist);
-
-    // Hand Pivot (rotates smoothly on Z to flip from knuckles-up Fist -> palm-up Open Hand!)
+    // Hand Pivot elevated cleanly above the walnut tabletop (flips palm-down Fist <-> palm-up Open Hand!)
     const handPivot = new THREE.Group();
-    handPivot.position.set(0, 0.15, dir * 0.12);
+    handPivot.position.set(0, 0.195, dir * 0.02);
     root.add(handPivot);
 
-    // Anatomical sculpted palm (rounded metacarpal pad)
-    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.19, 20, 16), skinMat);
-    palm.scale.set(0.96, 0.44, 1.06);
-    palm.castShadow = true;
-    palm.receiveShadow = true;
-    handPivot.add(palm);
+    const handObj = {
+      root,
+      handPivot,
+      bones: [],
+      thumbBones: [],
+      curlFactor: 0,
+      isLeftMesh,
+      coin: null,
+      ringMat,
+      sleeveMat,
+      dir,
+      basePos: new THREE.Vector3(),
+      isOpponent,
+    };
 
-    // 4 Proportional Anatomical Fingers (each has knuckle + proximal + distal curl segments!)
-    const fingerLengths = [0.135, 0.155, 0.145, 0.115]; // index, middle, ring, pinky
-    const fingers = [];
-    for (let i = 0; i < 4; i++) {
-      // Order from thumb-side outward so index is nearest thumb
-      const fx = thumbSide * (0.115 - i * 0.076);
-      const len = fingerLengths[i];
+    // Load real anatomically sculpted, skeletally rigged 3D human hand (.glb)!
+    this.gltfLoader.load(glbFile, (gltf) => {
+      const model = gltf.scene;
+      model.scale.setScalar(3.1);
+      // WebXR hands have palm facing inward (±X); roll ±90deg around Z so knuckles face UP (+Y) & palm faces DOWN (-Y)!
+      model.rotation.set(0, isOpponent ? Math.PI : 0, isLeftMesh ? -Math.PI / 2 : Math.PI / 2);
+      model.position.set(0, 0, 0);
 
-      const knuckle = new THREE.Mesh(new THREE.SphereGeometry(0.036, 12, 10), knuckleMat);
-      knuckle.position.set(fx, 0.025, dir * 0.16);
-      handPivot.add(knuckle);
+      model.traverse((node) => {
+        if (node.isMesh || node.isSkinnedMesh) {
+          node.material = skinMat;
+          node.castShadow = true;
+          node.receiveShadow = true;
+        }
+        if (node.isBone || node.type === 'Object3D') {
+          const n = (node.name || '').toLowerCase();
+          if (n.includes('phalanx-proximal') || n.includes('phalanx-intermediate') || n.includes('phalanx-distal')) {
+            if (n.includes('thumb')) {
+              handObj.thumbBones.push({ bone: node, baseQuat: node.quaternion.clone() });
+            } else {
+              const weight = n.includes('proximal') ? 1.25 : n.includes('intermediate') ? 1.35 : 1.05;
+              handObj.bones.push({ bone: node, baseQuat: node.quaternion.clone(), weight });
+            }
+          } else if (n.includes('thumb-metacarpal')) {
+            handObj.thumbBones.push({ bone: node, baseQuat: node.quaternion.clone(), isMeta: true });
+          }
+        }
+      });
 
-      const fPivot = new THREE.Group();
-      fPivot.position.set(fx, 0.015, dir * 0.165);
-
-      const seg1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, len * 0.55, 6, 10), skinMat);
-      seg1.rotation.x = Math.PI / 2;
-      seg1.position.set(0, 0, dir * (len * 0.32));
-      seg1.castShadow = true;
-      fPivot.add(seg1);
-
-      // Distal joint curls further inward into palm when fist is closed!
-      const tipPivot = new THREE.Group();
-      tipPivot.position.set(0, 0, dir * (len * 0.62));
-      const seg2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, len * 0.48, 6, 10), skinMat);
-      seg2.rotation.x = Math.PI / 2;
-      seg2.position.set(0, 0, dir * (len * 0.25));
-      seg2.castShadow = true;
-      tipPivot.add(seg2);
-      fPivot.add(tipPivot);
-
-      handPivot.add(fPivot);
-      fingers.push({ fPivot, tipPivot });
-    }
-
-    // Anatomical Opposable Thumb tucked naturally against the inner side of the fist
-    const thumbPivot = new THREE.Group();
-    thumbPivot.position.set(thumbSide * 0.155, -0.01, dir * 0.03);
-    const thumbSeg = new THREE.Mesh(new THREE.CapsuleGeometry(0.034, 0.11, 6, 10), skinMat);
-    thumbSeg.rotation.x = Math.PI / 2;
-    thumbSeg.position.set(thumbSide * 0.02, 0, dir * 0.07);
-    thumbSeg.castShadow = true;
-    thumbPivot.add(thumbSeg);
-    handPivot.add(thumbPivot);
+      handPivot.add(model);
+    });
 
     // 3D Gleaming Golden Gol Coin (sits inside palm; visible when palm flips open!)
     const coin = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.11, 0.11, 0.03, 28),
+      new THREE.CylinderGeometry(0.105, 0.105, 0.028, 28),
       new THREE.MeshStandardMaterial({
         color: 0xffcc48,
         emissive: 0x7a4a00,
@@ -465,15 +462,16 @@ export class GolYaPoochScene3D {
         roughness: 0.16,
       })
     );
-    coin.position.set(0, 0.25, dir * 0.12);
+    coin.position.set(0, 0.24, dir * 0.24);
     coin.visible = false;
     coin.castShadow = true;
     root.add(coin);
+    handObj.coin = coin;
 
     // Golden Table Selection Glow Ring
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.37, 32), ringMat);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.35, 32), ringMat);
     ring.rotation.x = -Math.PI / 2;
-    ring.position.set(0, 0.098, dir * 0.12);
+    ring.position.set(0, 0.098, dir * 0.24);
     root.add(ring);
 
     // Generous invisible touch hit-sphere
@@ -481,13 +479,13 @@ export class GolYaPoochScene3D {
       new THREE.SphereGeometry(0.42, 12, 12),
       new THREE.MeshBasicMaterial({ visible: false })
     );
-    hitMesh.position.set(0, 0.18, dir * 0.12);
+    hitMesh.position.set(0, 0.18, dir * 0.24);
     hitMesh.userData.handKey = key;
     root.add(hitMesh);
     this.clickableMeshes.push(hitMesh);
 
     this.scene.add(root);
-    return { root, handPivot, fingers, thumbPivot, thumbSide, coin, ringMat, sleeveMat, dir, basePos: new THREE.Vector3(), isOpponent };
+    return handObj;
   }
 
   _buildHands() {
@@ -648,20 +646,23 @@ export class GolYaPoochScene3D {
       h.root.position.z += (targetZ - h.root.position.z) * 0.15;
       h.root.rotation.z = isWiggling ? Math.sin(t * 34) * 0.16 : tremor > 0 ? Math.sin(t * 38) * 0.025 * tremor : 0;
 
-      // Proper anatomical Fist (knuckles up, fingers curled DOWN under palm) <-> Open Palm (flipped palm-up, fingers relaxed!)
+      // Real quaternion skeletal bone curling: Fist (knuckles up, fingers curled tightly into palm) <-> Open Palm (palm-up, fingers relaxed!)
       const targetFlip = st.open ? Math.PI : 0;
       h.handPivot.rotation.z += (targetFlip - h.handPivot.rotation.z) * 0.16;
 
-      const curl1 = st.open ? -0.14 * h.dir : 1.38 * h.dir;
-      const curl2 = st.open ? -0.1 * h.dir : 1.25 * h.dir;
-      h.fingers.forEach(({ fPivot, tipPivot }) => {
-        fPivot.rotation.x += (curl1 - fPivot.rotation.x) * 0.18;
-        tipPivot.rotation.x += (curl2 - tipPivot.rotation.x) * 0.18;
+      const targetCurl = st.open ? 0.08 : 1.0;
+      h.curlFactor += (targetCurl - h.curlFactor) * 0.18;
+      const flexAxis = new THREE.Vector3(1, 0, 0);
+      const qDelta = new THREE.Quaternion();
+      h.bones.forEach((b) => {
+        qDelta.setFromAxisAngle(flexAxis, -h.curlFactor * b.weight);
+        b.bone.quaternion.copy(b.baseQuat).multiply(qDelta);
       });
-
-      // Natural thumb tuck when closed vs relaxed outward when open
-      const targetThumbY = st.open ? -h.thumbSide * 0.35 * h.dir : h.thumbSide * 0.42 * h.dir;
-      h.thumbPivot.rotation.y += (targetThumbY - h.thumbPivot.rotation.y) * 0.16;
+      h.thumbBones.forEach((tb) => {
+        const ang = -h.curlFactor * (tb.isMeta ? 0.42 : 0.85);
+        qDelta.setFromAxisAngle(flexAxis, ang);
+        tb.bone.quaternion.copy(tb.baseQuat).multiply(qDelta);
+      });
 
       // Gleaming 3D golden Gol coin
       h.coin.visible = !!st.hasGol && (st.open || (!h.isOpponent && isSelected));

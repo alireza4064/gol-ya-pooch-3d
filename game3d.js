@@ -618,7 +618,8 @@ function sync3DHands() {
 function startMatch() {
   clearInterval(state.waitInterval);
   const others = CHARACTERS.filter((c) => c.id !== state.myChar.id);
-  state.oppChar = others[Math.floor(Math.random() * others.length)];
+  // Prefer Agha Taghi first since char-taghi.glb is a full sculpted 3D model!
+  state.oppChar = others.find((c) => c.id === 'taghi') || others[Math.floor(Math.random() * others.length)];
   scene3d.setOpponentCharacter(state.oppChar.id);
   state.targetScore = state.gameMode === '3v3' ? 9 : state.gameMode === '2v2' ? 7 : 5;
   state.round = 1;
