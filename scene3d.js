@@ -423,10 +423,15 @@ export class GolYaPoochScene3D {
     // Load real anatomically sculpted, skeletally rigged 3D human hand (.glb)!
     this.gltfLoader.load(glbFile, (gltf) => {
       const model = gltf.scene;
-      model.scale.setScalar(3.1);
-      // WebXR hands have palm facing inward (±X); roll ±90deg around Z so knuckles face UP (+Y) & palm faces DOWN (-Y)!
-      model.rotation.set(0, isOpponent ? Math.PI : 0, isLeftMesh ? -Math.PI / 2 : Math.PI / 2);
-      model.position.set(0, 0, 0);
+      model.scale.setScalar(2.75);
+      // In WebXR generic-hand GLB, fingers extend along -Y and knuckles face +Z.
+      // Rotating +90deg around X maps fingers -> -Z (straight forward!) and knuckles -> +Y (flat palm-down on table!).
+      model.rotation.set(Math.PI / 2, 0, 0);
+      model.position.set(0, 0, -0.14);
+
+      const orientGroup = new THREE.Group();
+      orientGroup.rotation.y = isOpponent ? Math.PI : 0;
+      orientGroup.add(model);
 
       model.traverse((node) => {
         if (node.isMesh || node.isSkinnedMesh) {
@@ -449,7 +454,7 @@ export class GolYaPoochScene3D {
         }
       });
 
-      handPivot.add(model);
+      handPivot.add(orientGroup);
     });
 
     // 3D Gleaming Golden Gol Coin (sits inside palm; visible when palm flips open!)
@@ -650,16 +655,18 @@ export class GolYaPoochScene3D {
       const targetFlip = st.open ? Math.PI : 0;
       h.handPivot.rotation.z += (targetFlip - h.handPivot.rotation.z) * 0.16;
 
-      const targetCurl = st.open ? 0.08 : 1.0;
+      const targetCurl = st.open ? 0.06 : 1.0;
       h.curlFactor += (targetCurl - h.curlFactor) * 0.18;
-      const flexAxis = new THREE.Vector3(1, 0, 0);
+      // In WebXR bone-local space, Z-axis flexes fingers inward toward the palm!
+      const flexAxis = new THREE.Vector3(0, 0, 1);
       const qDelta = new THREE.Quaternion();
+      const sign = h.isLeftMesh ? 1 : -1;
       h.bones.forEach((b) => {
-        qDelta.setFromAxisAngle(flexAxis, -h.curlFactor * b.weight);
+        qDelta.setFromAxisAngle(flexAxis, sign * h.curlFactor * b.weight);
         b.bone.quaternion.copy(b.baseQuat).multiply(qDelta);
       });
       h.thumbBones.forEach((tb) => {
-        const ang = -h.curlFactor * (tb.isMeta ? 0.42 : 0.85);
+        const ang = sign * h.curlFactor * (tb.isMeta ? 0.45 : 0.85);
         qDelta.setFromAxisAngle(flexAxis, ang);
         tb.bone.quaternion.copy(tb.baseQuat).multiply(qDelta);
       });
