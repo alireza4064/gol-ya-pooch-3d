@@ -126,10 +126,10 @@ class Sfx3D {
     gn.connect(c.destination);
     src.start();
   }
-  heartbeat(delay = 0) {
+  heartbeat(delay = 0, vol = 1.0) {
     // Deep cinematic "lub-dub" heartbeat (ضربان قلب)
-    this.tone(68, 0.14, 'sine', 0.32, delay, 36);
-    this.tone(58, 0.16, 'sine', 0.24, delay + 0.18, 32);
+    this.tone(68, 0.14, 'sine', 0.32 * vol, delay, 36);
+    this.tone(58, 0.16, 'sine', 0.24 * vol, delay + 0.18, 32);
   }
   riser() {
     // Suspense tension swell (اوج)
@@ -163,7 +163,68 @@ const state = {
   timerSec: 30,
   timerInterval: null,
   botTimeout: null,
+  pulseTimer: null,
+  roundTellProfile: null, // { leftBpm, rightBpm, leftNervous, rightNervous }
 };
+
+function buildRoundTellProfile() {
+  // Subtle psychological pulse tell: NOT 100% obvious — opponent can keep a poker face or bluff!
+  const honestChance = state.difficulty === 'hard' ? 0.6 : 0.74;
+  const isHonest = Math.random() < honestChance;
+  const isDecoyBluff = !isHonest && Math.random() < 0.45;
+  const calmBpm = () => 60 + Math.floor(Math.random() * 9);    // 60–68 BPM (calm)
+  const tenseBpm = () => 82 + Math.floor(Math.random() * 11);  // 82–92 BPM (subtly elevated!)
+
+  let leftBpm = calmBpm();
+  let rightBpm = calmBpm();
+  if (isHonest) {
+    if (state.golHand === 'left') leftBpm = tenseBpm();
+    else rightBpm = tenseBpm();
+  } else if (isDecoyBluff) {
+    // Opponent fakes nervousness on the empty hand!
+    if (state.golHand === 'left') rightBpm = tenseBpm();
+    else leftBpm = tenseBpm();
+  }
+  state.roundTellProfile = {
+    leftBpm,
+    rightBpm,
+    leftNervous: leftBpm >= 80,
+    rightNervous: rightBpm >= 80,
+  };
+}
+
+function stopInspectPulse() {
+  clearInterval(state.pulseTimer);
+  state.pulseTimer = null;
+  if (scene3d) {
+    scene3d.clearAllTremors();
+  }
+}
+
+function startInspectPulse(side) {
+  stopInspectPulse();
+  if (!state.roundTellProfile) buildRoundTellProfile();
+  const bpm = side === 'left' ? state.roundTellProfile.leftBpm : state.roundTellProfile.rightBpm;
+  const nervous = side === 'left' ? state.roundTellProfile.leftNervous : state.roundTellProfile.rightNervous;
+  const intervalMs = Math.round(60000 / bpm);
+
+  // Subtle visual tell on the real 3D character + tiny knuckle micro-tremor (not obvious!)
+  if (scene3d) {
+    scene3d.setOpponentMood(nervous ? 'nervous' : 'bluff');
+    scene3d.setHandTremor(`opp_${side}`, nervous ? 0.65 : 0.0);
+  }
+
+  // Quiet atmospheric heartbeat loop while inspecting the opponent's fist
+  const beatVol = nervous ? 0.56 : 0.36;
+  sfx.heartbeat(0.05, beatVol);
+  state.pulseTimer = setInterval(() => {
+    if (state.phase !== 'GUESSING' || state.selectedHand !== side) {
+      stopInspectPulse();
+      return;
+    }
+    sfx.heartbeat(0, beatVol);
+  }, intervalMs);
+}
 
 function renderCharGrid() {
   const grid = $('char-grid');
@@ -368,11 +429,14 @@ function sync3DHands() {
 
 function startRound() {
   clearTimeout(state.botTimeout);
+  stopInspectPulse();
   state.phase = 'HIDING';
   state.golHand = null;
   state.openedHands = [];
   state.selectedHand = null;
   state.multiplier = 1;
+  state.roundTellProfile = null;
+  if (scene3d) scene3d.setOpponentMood('idle');
   $('result-overlay').classList.add('hidden');
   syncHud();
 
@@ -396,6 +460,7 @@ function startRound() {
     startTimer(10);
     state.botTimeout = setTimeout(() => {
       state.golHand = Math.random() < 0.5 ? 'left' : 'right';
+      buildRoundTellProfile();
       scene3d.triggerWiggle('opp_left');
       scene3d.triggerWiggle('opp_right');
       enterGuessingPhase();
@@ -500,15 +565,17 @@ function handleHandClick(handKey) {
     state.selectedHand = side;
     sync3DHands();
     scene3d.setModeView(side === 'left' ? 'zoom_opp_left' : 'zoom_opp_right');
+    startInspectPulse(side);
     const outOfPooch = state.openedHands.length >= 1;
     $('phase-title').textContent = side === 'left' ? 'دست چپ حریف رو انتخاب کردی' : 'دست راست حریف رو انتخاب کردی';
-    $('phase-sub').textContent = outOfPooch ? 'فقط همین یک دست مونده — باید بگی گُل!' : 'به نظرت توش گُله یا پوچ؟';
+    $('phase-sub').textContent = outOfPooch ? 'فقط همین یک دست مونده — باید بگی گُل!' : 'خوب گوش بده به ضربان قلبش و به نگاهش دقت کن... گُله یا پوچ؟';
     $('action-controls').innerHTML = `
       <button type="button" id="btn-pick-gol" class="btn-action btn-gol">گُله!</button>
       ${outOfPooch ? '' : '<button type="button" id="btn-pick-pooch" class="btn-action btn-pooch">پوچه!</button>'}
       <button type="button" id="btn-pick-cancel" class="btn-action btn-cancel">انصراف</button>
     `;
     $('btn-pick-gol').onclick = () => {
+      stopInspectPulse();
       clearInterval(state.timerInterval);
       $('action-controls').innerHTML = '';
       const isTak = state.openedHands.length === 0;
@@ -524,12 +591,14 @@ function handleHandClick(handKey) {
     };
     if ($('btn-pick-pooch')) {
       $('btn-pick-pooch').onclick = () => {
+        stopInspectPulse();
         sfx.tableHit();
         scene3d.triggerImpact(0.14);
         if (side !== state.golHand) {
           sfx.pooch();
           state.openedHands.push(side);
           state.selectedHand = null;
+          scene3d.setOpponentMood('nervous');
           scene3d.setModeView('over_shoulder');
           sync3DHands();
           renderCards();
@@ -542,9 +611,11 @@ function handleHandClick(handKey) {
       };
     }
     $('btn-pick-cancel').onclick = () => {
+      stopInspectPulse();
       sfx.click();
       state.selectedHand = null;
-      scene3d.setModeView('guess');
+      scene3d.setOpponentMood('idle');
+      scene3d.setModeView('over_shoulder');
       sync3DHands();
       $('action-controls').innerHTML = '';
     };
@@ -552,6 +623,7 @@ function handleHandClick(handKey) {
 }
 
 function finishRound(winner, pts, desc) {
+  stopInspectPulse();
   clearInterval(state.timerInterval);
   clearTimeout(state.botTimeout);
   state.phase = 'RESULT';
@@ -561,7 +633,8 @@ function finishRound(winner, pts, desc) {
 
   syncHud();
   sync3DHands();
-  scene3d.setModeView('guess');
+  scene3d.setOpponentMood(winner === 'me' ? 'lose' : 'win');
+  scene3d.setModeView('establishing');
 
   const isOver = state.myScore >= state.targetScore || state.oppScore >= state.targetScore;
   if (isOver) state.phase = 'GAME_OVER';
@@ -609,7 +682,7 @@ window.addEventListener('DOMContentLoaded', () => {
     sfx.click();
     const others = CHARACTERS.filter((c) => c.id !== state.myChar.id);
     state.oppChar = others[Math.floor(Math.random() * others.length)];
-    scene3d.setOpponentTexture(state.oppChar.img);
+    scene3d.setOpponentCharacter(state.oppChar.id);
     state.round = 1;
     state.myScore = 0;
     state.oppScore = 0;
@@ -640,6 +713,7 @@ window.addEventListener('DOMContentLoaded', () => {
   };
 
   $('btn-exit-3d').onclick = () => {
+    stopInspectPulse();
     sfx.click();
     clearInterval(state.timerInterval);
     clearTimeout(state.botTimeout);

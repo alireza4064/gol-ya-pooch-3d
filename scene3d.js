@@ -35,11 +35,16 @@ export class GolYaPoochScene3D {
     this.selectedHandKey = null;
     this.interactiveOwner = null; // 'opp' | 'me' | null
     this.handStates = {
-      opp_left: { open: false, hasGol: false, wiggleUntil: 0 },
-      opp_right: { open: false, hasGol: false, wiggleUntil: 0 },
-      me_left: { open: true, hasGol: false, wiggleUntil: 0 },
-      me_right: { open: true, hasGol: false, wiggleUntil: 0 },
+      opp_left: { open: false, hasGol: false, wiggleUntil: 0, tremor: 0 },
+      opp_right: { open: false, hasGol: false, wiggleUntil: 0, tremor: 0 },
+      me_left: { open: true, hasGol: false, wiggleUntil: 0, tremor: 0 },
+      me_right: { open: true, hasGol: false, wiggleUntil: 0, tremor: 0 },
     };
+    this.oppMood = 'idle'; // 'idle' | 'nervous' | 'bluff' | 'win' | 'lose'
+    this.oppLookTarget = new THREE.Vector3(0, 0.4, 2.5);
+    this.oppRig = null;
+    this.nextBlinkAt = 2.2;
+    this.blinkPhase = 0;
 
     this.handMeshes = {};
     this.clickableMeshes = [];
@@ -254,54 +259,343 @@ export class GolYaPoochScene3D {
     this.scene.add(this.dustPoints);
   }
 
-  _createPortraitFeatherMask() {
-    // Soft oval feather alpha mask so the photorealistic character blends seamlessly into the dark room
+  _createPatternedShirtTex(baseColor, accentColor, motif = 'dots') {
     const c = document.createElement('canvas');
     c.width = 256;
     c.height = 256;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = '#000';
+    ctx.fillStyle = baseColor;
     ctx.fillRect(0, 0, 256, 256);
-    const g = ctx.createRadialGradient(128, 118, 52, 128, 128, 124);
-    g.addColorStop(0.0, '#ffffff');
-    g.addColorStop(0.62, '#ffffff');
-    g.addColorStop(0.86, '#777777');
-    g.addColorStop(1.0, '#000000');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = accentColor;
+    ctx.strokeStyle = accentColor;
+    for (let y = 16; y < 256; y += 36) {
+      for (let x = 16; x < 256; x += 36) {
+        const ox = x + ((y / 36) % 2) * 16;
+        if (motif === 'boteh') {
+          ctx.beginPath();
+          ctx.ellipse(ox, y, 7, 11, 0.35, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (motif === 'plaid') {
+          ctx.globalAlpha = 0.25;
+          ctx.fillRect(x, 0, 6, 256);
+          ctx.fillRect(0, y, 256, 6);
+          ctx.globalAlpha = 1;
+        } else {
+          ctx.beginPath();
+          ctx.arc(ox, y, 6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
     const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(2, 2);
     return tex;
   }
 
   _buildOpponentSeat() {
-    // Photorealistic seated Iranian opponent bust across the wooden table (clearly lit under the warm lamp!)
+    // Container for real 3D articulated Iranian opponent sitting across the walnut table!
     this.oppGroup = new THREE.Group();
-    this.oppGroup.position.set(0, 1.32, -1.78);
-    this.oppGroup.rotation.x = 0.08;
-
-    const planeGeo = new THREE.PlaneGeometry(2.25, 2.65);
-    this.oppPortraitMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      emissive: 0x2a1b10,
-      emissiveIntensity: 0.55,
-      roughness: 0.62,
-      metalness: 0.04,
-      transparent: true,
-      alphaMap: this._createPortraitFeatherMask(),
-      depthWrite: false,
-    });
-    this.oppMesh = new THREE.Mesh(planeGeo, this.oppPortraitMat);
-    this.oppGroup.add(this.oppMesh);
-
+    this.oppGroup.position.set(0, 0.08, -1.68);
     this.scene.add(this.oppGroup);
+    this.setOpponentCharacter('taghi');
   }
 
   setOpponentTexture(imgPath) {
-    this.texLoader.load(imgPath, (tex) => {
-      tex.colorSpace = THREE.SRGBColorSpace;
-      this.oppPortraitMat.map = tex;
-      this.oppPortraitMat.needsUpdate = true;
+    // Kept for backwards compatibility — infer character ID from path and build real 3D character!
+    const m = String(imgPath || '').match(/char-([a-z]+)/i);
+    this.setOpponentCharacter(m ? m[1].toLowerCase() : 'taghi');
+  }
+
+  setOpponentCharacter(charId = 'taghi') {
+    if (!this.oppGroup) return;
+    while (this.oppGroup.children.length) {
+      this.oppGroup.remove(this.oppGroup.children[0]);
+    }
+
+    const presets = {
+      taghi: {
+        skin: 0xd99e76,
+        shirtBase: '#5b1e24',
+        shirtAccent: '#d99f4c',
+        motif: 'boteh',
+        sleeveHex: 0x5b1e24,
+        hairColor: 0xbcb8b2,
+        style: 'taghi',
+      },
+      morteza: {
+        skin: 0xdca47e,
+        shirtBase: '#3c2a1e',
+        shirtAccent: '#e28836',
+        motif: 'dots',
+        sleeveHex: 0x5c3a21,
+        hairColor: 0xe6e2dc,
+        style: 'morteza',
+      },
+      nader: {
+        skin: 0xd49a74,
+        shirtBase: '#1f423d',
+        shirtAccent: '#c4a15a',
+        motif: 'plaid',
+        sleeveHex: 0x1f423d,
+        hairColor: 0xc8c4be,
+        style: 'nader',
+      },
+      mahin: {
+        skin: 0xe0aa86,
+        shirtBase: '#243547',
+        shirtAccent: '#d48d9e',
+        motif: 'boteh',
+        sleeveHex: 0x243547,
+        hairColor: 0x3b2a22,
+        style: 'mahin',
+      },
+    };
+    const cfg = presets[charId] || presets.taghi;
+
+    // Sync opponent's 3D table sleeves to match their real 3D shirt!
+    if (this.handMeshes.opp_left && this.handMeshes.opp_left.sleeveMat) {
+      this.handMeshes.opp_left.sleeveMat.color.setHex(cfg.sleeveHex);
+      this.handMeshes.opp_right.sleeveMat.color.setHex(cfg.sleeveHex);
+    }
+
+    const skinMat = new THREE.MeshStandardMaterial({ color: cfg.skin, roughness: 0.56, metalness: 0.04 });
+    const cheekMat = new THREE.MeshStandardMaterial({ color: 0xd47d64, roughness: 0.65, transparent: true, opacity: 0.32 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: cfg.hairColor, roughness: 0.78, metalness: 0.06 });
+    const shirtTex = this._createPatternedShirtTex(cfg.shirtBase, cfg.shirtAccent, cfg.motif);
+    const shirtMat = new THREE.MeshStandardMaterial({ map: shirtTex, roughness: 0.82, metalness: 0.03 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1c1410, roughness: 0.85 });
+
+    // 1. Torso & Shoulders seated behind the wooden table
+    const torsoGroup = new THREE.Group();
+    const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.54, 1.05, 22), shirtMat);
+    chest.position.set(0, 0.52, 0);
+    chest.scale.set(1.18, 1, 0.72);
+    chest.castShadow = true;
+    chest.receiveShadow = true;
+    torsoGroup.add(chest);
+
+    // Broad sculpted shoulders + upper arms reaching forward to table
+    [-1, 1].forEach((s) => {
+      const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 14), shirtMat);
+      shoulder.position.set(s * 0.52, 0.86, 0.04);
+      shoulder.castShadow = true;
+      torsoGroup.add(shoulder);
+
+      const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.145, 0.58, 8, 14), shirtMat);
+      upperArm.position.set(s * 0.61, 0.52, 0.32);
+      upperArm.rotation.x = 0.65;
+      upperArm.rotation.z = -s * 0.14;
+      upperArm.castShadow = true;
+      torsoGroup.add(upperArm);
     });
+
+    // Shirt collar / V-neck
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.045, 10, 20), shirtMat);
+    collar.rotation.x = Math.PI / 2 + 0.18;
+    collar.position.set(0, 1.02, 0.04);
+    torsoGroup.add(collar);
+
+    // Neck
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.155, 0.28, 16), skinMat);
+    neck.position.set(0, 1.12, 0.02);
+    neck.castShadow = true;
+    torsoGroup.add(neck);
+
+    this.oppGroup.add(torsoGroup);
+
+    // 2. Articulated 3D Head Pivot (turns, nods, leans in, reacts!)
+    const headPivot = new THREE.Group();
+    headPivot.position.set(0, 1.38, 0.06);
+    this.oppGroup.add(headPivot);
+
+    // Sculpted stylized Pixar-proportion cranium + jaw
+    const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.35, 28, 22), skinMat);
+    cranium.scale.set(0.92, 1.08, 0.98);
+    cranium.position.set(0, 0.08, 0);
+    cranium.castShadow = true;
+    cranium.receiveShadow = true;
+    headPivot.add(cranium);
+
+    const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.26, 20, 16), skinMat);
+    jaw.scale.set(cfg.style === 'morteza' ? 1.08 : 0.9, 0.78, 0.92);
+    jaw.position.set(0, -0.14, 0.06);
+    jaw.castShadow = true;
+    headPivot.add(jaw);
+
+    // Warm cheeks
+    [-1, 1].forEach((s) => {
+      const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10), cheekMat);
+      cheek.position.set(s * 0.18, -0.02, 0.26);
+      headPivot.add(cheek);
+    });
+
+    // Sculpted Ears
+    [-1, 1].forEach((s) => {
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 12), skinMat);
+      ear.scale.set(0.42, 1.05, 0.72);
+      ear.position.set(s * 0.32, 0.02, -0.02);
+      headPivot.add(ear);
+    });
+
+    // Expressive Iranian Nose (bridge + tip)
+    const noseBridge = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.12, 8, 12), skinMat);
+    noseBridge.position.set(0, 0.02, 0.33);
+    noseBridge.rotation.x = -0.22;
+    noseBridge.castShadow = true;
+    headPivot.add(noseBridge);
+    const noseTip = new THREE.Mesh(new THREE.SphereGeometry(0.052, 14, 12), skinMat);
+    noseTip.position.set(0, -0.04, 0.37);
+    headPivot.add(noseTip);
+
+    // 3. Real 3D Tracking Eyes + Blinking Eyelids + Expressive Eyebrows!
+    const scleraMat = new THREE.MeshStandardMaterial({ color: 0xf7f2e8, roughness: 0.2, metalness: 0.05 });
+    const irisMat = new THREE.MeshStandardMaterial({ color: 0x3b2414, roughness: 0.15 });
+    const pupilMat = new THREE.MeshBasicMaterial({ color: 0x090706 });
+    const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+    const eyes = [];
+    const eyelids = [];
+    const brows = [];
+    [-1, 1].forEach((s) => {
+      const eyeSocket = new THREE.Group();
+      eyeSocket.position.set(s * 0.125, 0.09, 0.275);
+      headPivot.add(eyeSocket);
+
+      const eyeball = new THREE.Mesh(new THREE.SphereGeometry(0.068, 16, 14), scleraMat);
+      eyeSocket.add(eyeball);
+
+      const iris = new THREE.Mesh(new THREE.CircleGeometry(0.036, 16), irisMat);
+      iris.position.set(0, 0, 0.066);
+      eyeSocket.add(iris);
+
+      const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.02, 14), pupilMat);
+      pupil.position.set(0, 0, 0.068);
+      eyeSocket.add(pupil);
+
+      const glint = new THREE.Mesh(new THREE.CircleGeometry(0.009, 10), glintMat);
+      glint.position.set(0.012, 0.014, 0.0695);
+      eyeSocket.add(glint);
+
+      // Upper blinking eyelid
+      const lid = new THREE.Mesh(
+        new THREE.SphereGeometry(0.073, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
+        skinMat
+      );
+      lid.rotation.x = -0.35;
+      eyeSocket.add(lid);
+
+      // Expressive 3D Eyebrow
+      const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.024, 0.11, 6, 10), hairMat);
+      brow.rotation.z = Math.PI / 2;
+      brow.position.set(s * 0.125, 0.2, 0.31);
+      brow.castShadow = true;
+      headPivot.add(brow);
+
+      eyes.push(eyeSocket);
+      eyelids.push(lid);
+      brows.push(brow);
+    });
+
+    // Animated Mouth
+    const mouth = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.12, 6, 10), darkMat);
+    mouth.rotation.z = Math.PI / 2;
+    mouth.position.set(0, -0.17, 0.31);
+    headPivot.add(mouth);
+
+    // 4. Unique Authentic Iranian Character Features (Hair, Mustache, Beanie, Glasses, Headscarf)
+    if (cfg.style === 'taghi') {
+      // Swept silver hair + sly thin mustache
+      const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.365, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.54), hairMat);
+      hairCap.position.set(0, 0.11, -0.02);
+      headPivot.add(hairCap);
+      const wave = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.26, 8, 12), hairMat);
+      wave.rotation.z = 1.25;
+      wave.position.set(-0.08, 0.35, 0.18);
+      headPivot.add(wave);
+      // Thin sly mustache
+      [-1, 1].forEach((s) => {
+        const st = new THREE.Mesh(new THREE.CapsuleGeometry(0.02, 0.085, 6, 10), hairMat);
+        st.rotation.z = Math.PI / 2 - s * 0.16;
+        st.position.set(s * 0.06, -0.11, 0.34);
+        headPivot.add(st);
+      });
+    } else if (cfg.style === 'morteza') {
+      // Knitted beige beanie (کلاه بافتنی) + thick white handlebar mustache
+      const beanieMat = new THREE.MeshStandardMaterial({ color: 0xb89b72, roughness: 0.92 });
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.36, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.56), beanieMat);
+      dome.position.set(0, 0.16, -0.01);
+      headPivot.add(dome);
+      const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.068, 12, 24), beanieMat);
+      cuff.rotation.x = Math.PI / 2 + 0.12;
+      cuff.position.set(0, 0.22, 0.0);
+      headPivot.add(cuff);
+      // Thick white handlebar mustache
+      [-1, 1].forEach((s) => {
+        const st = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.12, 8, 12), hairMat);
+        st.rotation.z = Math.PI / 2 - s * 0.28;
+        st.position.set(s * 0.085, -0.11, 0.35);
+        headPivot.add(st);
+      });
+    } else if (cfg.style === 'nader') {
+      // Round wire-frame brass glasses + neat silver hair & goatee
+      const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.358, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.5), hairMat);
+      hairCap.position.set(0, 0.12, -0.03);
+      headPivot.add(hairCap);
+      const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4a652, metalness: 0.85, roughness: 0.24 });
+      const lensMat = new THREE.MeshPhysicalMaterial({ color: 0xd9f2ff, transparent: true, opacity: 0.22, roughness: 0.08 });
+      [-1, 1].forEach((s) => {
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.012, 10, 24), brassMat);
+        rim.position.set(s * 0.13, 0.085, 0.36);
+        headPivot.add(rim);
+        const lens = new THREE.Mesh(new THREE.CircleGeometry(0.09, 20), lensMat);
+        lens.position.set(s * 0.13, 0.085, 0.36);
+        headPivot.add(lens);
+      });
+      const bridge = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.08, 8), brassMat);
+      bridge.rotation.z = Math.PI / 2;
+      bridge.position.set(0, 0.1, 0.365);
+      headPivot.add(bridge);
+      // Neat white goatee
+      const goatee = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 12), hairMat);
+      goatee.scale.set(0.95, 1.15, 0.65);
+      goatee.position.set(0, -0.27, 0.25);
+      headPivot.add(goatee);
+    } else if (cfg.style === 'mahin') {
+      // Traditional Iranian patterned headscarf (روسری سنتی) + gold earrings
+      const scarfTex = this._createPatternedShirtTex('#6b1f32', '#e8b86d', 'boteh');
+      const scarfMat = new THREE.MeshStandardMaterial({ map: scarfTex, roughness: 0.72, side: THREE.DoubleSide });
+      const hood = new THREE.Mesh(new THREE.SphereGeometry(0.39, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.72), scarfMat);
+      hood.position.set(0, 0.1, -0.05);
+      hood.rotation.x = -0.22;
+      headPivot.add(hood);
+      const drape = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.48, 0.56, 20, 1, true), scarfMat);
+      drape.position.set(0, -0.26, -0.06);
+      headPivot.add(drape);
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xf4c44e, metalness: 0.9, roughness: 0.2 });
+      [-1, 1].forEach((s) => {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.008, 8, 16), goldMat);
+        ring.position.set(s * 0.32, -0.06, 0.02);
+        headPivot.add(ring);
+      });
+    }
+
+    this.oppRig = { torsoGroup, headPivot, eyes, eyelids, brows, mouth, style: cfg.style };
+  }
+
+  setOpponentMood(mood = 'idle') {
+    this.oppMood = mood;
+  }
+
+  setHandTremor(key, level = 0) {
+    if (this.handStates[key]) {
+      this.handStates[key].tremor = level;
+    }
+  }
+
+  clearAllTremors() {
+    Object.values(this.handStates).forEach((s) => { s.tremor = 0; });
   }
 
   _createSculptedHand(key, sleeveColorHex, isOpponent) {
@@ -391,7 +685,7 @@ export class GolYaPoochScene3D {
     this.clickableMeshes.push(hitMesh);
 
     this.scene.add(root);
-    return { root, fingers, thumbPivot, coin, ringMat, dir, basePos: new THREE.Vector3(), isOpponent };
+    return { root, fingers, thumbPivot, coin, ringMat, sleeveMat, dir, basePos: new THREE.Vector3(), isOpponent };
   }
 
   _buildHands() {
@@ -516,10 +810,78 @@ export class GolYaPoochScene3D {
       this.dustPoints.position.y = Math.sin(t * 0.6) * 0.06;
     }
 
-    // Subtle breathing & sly head-sway on photorealistic Iranian opponent
-    if (this.oppGroup) {
-      this.oppGroup.position.y = 1.32 + Math.sin(t * 1.4) * 0.028;
-      this.oppGroup.rotation.z = Math.sin(t * 0.85) * 0.02;
+    // Alive 3D Iranian opponent animation: breathing, head-tracking, blinking & expressive eyebrows/mouth!
+    if (this.oppRig) {
+      const { torsoGroup, headPivot, eyes, eyelids, brows, mouth } = this.oppRig;
+      torsoGroup.position.y = Math.sin(t * 1.6) * 0.018;
+
+      // Determine where the opponent is looking (tracks hovered/selected hand or glances slyly at you!)
+      let targetYaw = Math.sin(t * 0.65) * 0.14;
+      let targetPitch = 0.12;
+      if (this.selectedHandKey === 'opp_left' || this.hoveredHand === 'opp_left') {
+        targetYaw = -0.28;
+        targetPitch = 0.24;
+      } else if (this.selectedHandKey === 'opp_right' || this.hoveredHand === 'opp_right') {
+        targetYaw = 0.28;
+        targetPitch = 0.24;
+      } else if (this.oppMood === 'nervous') {
+        targetYaw = Math.sin(t * 3.2) * 0.2;
+        targetPitch = 0.18;
+      } else if (this.oppMood === 'win') {
+        targetPitch = -0.14 + Math.sin(t * 8) * 0.06;
+      } else if (this.oppMood === 'lose') {
+        targetPitch = 0.22;
+      }
+      headPivot.rotation.y += (targetYaw - headPivot.rotation.y) * 0.08;
+      headPivot.rotation.x += (targetPitch - headPivot.rotation.x) * 0.08;
+      headPivot.rotation.z = Math.sin(t * 0.9) * 0.035;
+
+      // Eyes track slightly ahead of head
+      eyes.forEach((eye) => {
+        eye.rotation.y += (targetYaw * 0.65 - eye.rotation.y) * 0.16;
+        eye.rotation.x += (targetPitch * 0.5 - eye.rotation.x) * 0.16;
+      });
+
+      // Natural blinking
+      if (t > this.nextBlinkAt) {
+        this.blinkPhase = 1.0;
+        this.nextBlinkAt = t + 2.4 + Math.random() * 3.2;
+      }
+      if (this.blinkPhase > 0) {
+        this.blinkPhase = Math.max(0, this.blinkPhase - 0.14);
+      }
+      const blinkCurve = Math.sin(this.blinkPhase * Math.PI);
+      const baseLid = this.oppMood === 'bluff' ? -0.15 : this.oppMood === 'lose' ? -0.58 : -0.36;
+      eyelids.forEach((lid) => {
+        lid.rotation.x = baseLid + blinkCurve * 1.15;
+      });
+
+      // Eyebrow expression by mood
+      const [bL, bR] = brows;
+      if (this.oppMood === 'nervous') {
+        bL.position.y = 0.225; bR.position.y = 0.225;
+        bL.rotation.z = Math.PI / 2 - 0.22; bR.rotation.z = Math.PI / 2 + 0.22;
+      } else if (this.oppMood === 'bluff') {
+        bL.position.y = 0.235; bR.position.y = 0.19;
+        bL.rotation.z = Math.PI / 2 + 0.14; bR.rotation.z = Math.PI / 2 + 0.08;
+      } else if (this.oppMood === 'lose') {
+        bL.position.y = 0.25; bR.position.y = 0.25;
+        bL.rotation.z = Math.PI / 2; bR.rotation.z = Math.PI / 2;
+      } else {
+        bL.position.y = 0.205; bR.position.y = 0.205;
+        bL.rotation.z = Math.PI / 2 + 0.08; bR.rotation.z = Math.PI / 2 - 0.08;
+      }
+
+      // Mouth expression
+      if (this.oppMood === 'win') {
+        mouth.scale.set(1.25, 1.35, 1);
+      } else if (this.oppMood === 'lose') {
+        mouth.scale.set(0.65, 1.9, 1);
+      } else if (this.oppMood === 'nervous') {
+        mouth.scale.set(0.82, 0.72, 1);
+      } else {
+        mouth.scale.set(1, 0.9, 1);
+      }
     }
 
     // Smooth camera glide + damped impact shake (ضربه روی میز)
@@ -545,12 +907,16 @@ export class GolYaPoochScene3D {
       const isWiggling = now < (st.wiggleUntil || 0);
 
       // Show only active team's hands prominently, tuck inactive hands slightly back
+      const tremor = st.tremor || 0;
+      const tremorX = tremor > 0 ? Math.sin(t * 42 + key.length) * 0.011 * tremor : 0;
+      const tremorY = tremor > 0 ? Math.cos(t * 34) * 0.006 * tremor : 0;
       const targetZ = h.basePos.z + (isSelected ? h.dir * 0.14 : 0);
       const slamDrop = isSlamming ? -0.055 : 0;
-      const targetY = h.basePos.y + slamDrop + (isSelected ? 0.07 : isHovered ? 0.04 : 0) + Math.sin(t * 1.8 + (key.length)) * 0.008;
+      const targetY = h.basePos.y + slamDrop + tremorY + (isSelected ? 0.07 : isHovered ? 0.04 : 0) + Math.sin(t * 1.8 + (key.length)) * 0.008;
+      h.root.position.x = h.basePos.x + tremorX;
       h.root.position.y += (targetY - h.root.position.y) * 0.2;
       h.root.position.z += (targetZ - h.root.position.z) * 0.15;
-      h.root.rotation.z = isWiggling ? Math.sin(t * 36) * 0.18 : 0;
+      h.root.rotation.z = isWiggling ? Math.sin(t * 36) * 0.18 : tremor > 0 ? Math.sin(t * 38) * 0.028 * tremor : 0;
 
       // Finger curl animation (open = flat extended, closed = curled into tight fist!)
       const targetCurl = st.open ? 0.08 : -1.45 * h.dir;
