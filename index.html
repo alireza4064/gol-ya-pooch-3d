@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>گل یا پوچ ۳بعدی — نسخه سینمایی قهوه‌خونه</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Fullscreen Real-Time Three.js 3D Canvas -->
+  <canvas id="scene-canvas"></canvas>
+
+  <!-- Subtle Film Grain + Warm Tungsten Vignette -->
+  <div class="cinematic-vignette" aria-hidden="true"></div>
+
+  <!-- Whip-Pan Motion Blur Cut Overlay (ووش دوربین) -->
+  <div id="whip-pan-fx" class="whip-pan-fx" aria-hidden="true"></div>
+
+  <!-- Horizontal Split-Screen Eye-to-Eye Standoff (چشم‌درچشم) -->
+  <div id="eye-standoff" class="eye-standoff hidden" aria-hidden="true">
+    <div class="eye-strip top">
+      <img id="eye-opp-img" src="./assets/char-taghi.jpg" alt="" />
+      <span id="eye-opp-label" class="eye-label">آقا تقی</span>
+    </div>
+    <div class="eye-divider">
+      <span id="eye-vs-badge" class="eye-vs-badge">گُل یا پوچ؟!</span>
+    </div>
+    <div class="eye-strip bottom">
+      <img id="eye-me-img" src="./assets/char-morteza.jpg" alt="" />
+      <span id="eye-me-label" class="eye-label">حاج مرتضی</span>
+    </div>
+  </div>
+
+  <!-- ==================== 1. CINEMATIC LOBBY & CHARACTER SELECT ==================== -->
+  <section id="screen-lobby" class="screen-overlay active">
+    <div class="lobby-backdrop" style="background-image:url('./assets/room-bg.jpg');"></div>
+    <div class="lobby-card">
+      <div class="lobby-header">
+        <div class="badge-3d">نسخه سینمایی ۳بعدی</div>
+        <h1 class="game-title">گُل یا پوچ</h1>
+        <p class="game-subtitle">میز چوبی، نور گرم قهوه‌خونه و نبرد نگاه‌ها</p>
+      </div>
+
+      <div class="section-label">کاراکتر خودت رو انتخاب کن (حریف هم از بین بقیه می‌شینه روبه‌روت):</div>
+      <div id="char-grid" class="char-grid"></div>
+
+      <div class="lobby-options-row">
+        <div class="opt-group">
+          <span class="opt-label">سطح حریف:</span>
+          <div class="seg-group" id="diff-group">
+            <button type="button" class="seg-btn active" data-diff="easy">معمولی</button>
+            <button type="button" class="seg-btn" data-diff="hard">کارکشته (حرفه‌ای)</button>
+          </div>
+        </div>
+        <div class="opt-group">
+          <span class="opt-label">امتیاز بُرد:</span>
+          <div class="seg-group" id="score-group">
+            <button type="button" class="seg-btn active" data-score="5">۵ امتیاز</button>
+            <button type="button" class="seg-btn" data-score="9">۹ امتیاز</button>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" id="btn-start-3d" class="btn-gold-lg">بشین سر میز و شروع کن!</button>
+    </div>
+  </section>
+
+  <!-- ==================== 2. IN-GAME 3D CINEMATIC HUD ==================== -->
+  <section id="screen-game" class="screen-overlay hidden">
+    <!-- Top Glassmorphic Bar -->
+    <header class="hud-top">
+      <div class="hud-player opp">
+        <img id="hud-opp-img" src="./assets/char-taghi.jpg" alt="حریف" class="hud-avatar" />
+        <div class="hud-player-meta">
+          <div id="hud-opp-name" class="hud-name">آقا تقی</div>
+          <div id="hud-opp-role" class="hud-role">گل‌دار</div>
+        </div>
+      </div>
+
+      <div class="hud-center-cluster">
+        <div class="score-pill">
+          <span class="sc-label">حریف</span>
+          <span id="hud-opp-score" class="sc-num opp">۰</span>
+          <span class="sc-sep">:</span>
+          <span id="hud-me-score" class="sc-num me">۰</span>
+          <span class="sc-label">شما</span>
+        </div>
+        <div class="timer-pill" id="hud-timer-pill">
+          <span id="hud-round-tag" class="round-tag">راند ۱</span>
+          <span id="hud-timer" class="timer-val">۰۰:۳۰</span>
+        </div>
+      </div>
+
+      <div class="hud-right-tools">
+        <div class="hud-player me">
+          <div class="hud-player-meta" style="text-align:left;">
+            <div id="hud-me-name" class="hud-name">حاج مرتضی</div>
+            <div id="hud-me-role" class="hud-role">حدس‌زننده</div>
+          </div>
+          <img id="hud-me-img" src="./assets/char-morteza.jpg" alt="شما" class="hud-avatar" />
+        </div>
+        <button type="button" id="btn-sound-3d" class="icon-glass-btn" title="صدا">🔊</button>
+        <button type="button" id="btn-exit-3d" class="icon-glass-btn danger" title="خروج">✕</button>
+      </div>
+    </header>
+
+    <!-- Opponent Live Speech / Quip Bubble -->
+    <div id="opp-speech" class="opp-speech hidden">
+      <span id="opp-speech-text">به چشمام نگاه کن... مطمئنی پوچه؟</span>
+    </div>
+
+    <!-- Dramatic Close-Up Cut-In (Exact Photo #2 Vibe!) -->
+    <div id="reaction-cutin" class="reaction-cutin hidden">
+      <div class="cutin-frame">
+        <img id="cutin-img" src="./assets/char-taghi.jpg" alt="" />
+        <div class="cutin-caption" id="cutin-caption">این دست خالیه پسرجان!</div>
+      </div>
+    </div>
+
+    <!-- Phase Instruction Prompt -->
+    <div id="phase-prompt" class="phase-prompt">
+      <div id="phase-title" class="phase-title">گُل رو تو یکی از دست‌ها قایم کن!</div>
+      <div id="phase-sub" class="phase-sub">روی دست چپ یا راست روی میز کلیک کن</div>
+    </div>
+
+    <!-- Bottom Interactive Controls + 3 Tactical Cards -->
+    <footer class="hud-bottom">
+      <div id="cards-bar" class="cards-bar"></div>
+      <div id="action-controls" class="action-controls"></div>
+    </footer>
+  </section>
+
+  <!-- ==================== 3. ROUND / MATCH RESULT OVERLAY ==================== -->
+  <div id="result-overlay" class="result-overlay hidden">
+    <div class="result-card">
+      <img id="res-char-img" src="./assets/char-taghi.jpg" alt="" class="res-avatar" />
+      <h2 id="res-title" class="res-title">دست خوش!</h2>
+      <p id="res-sub" class="res-sub">تک گُل زدی و ۲ امتیاز گرفتی!</p>
+      <div id="res-score-line" class="res-score-line">شما ۲ — ۰ حریف</div>
+      <button type="button" id="btn-res-continue" class="btn-gold-lg">راند بعدی</button>
+    </div>
+  </div>
+
+  <script type="module" src="./game3d.js"></script>
+</body>
+</html>
