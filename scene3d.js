@@ -360,7 +360,9 @@ export class GolYaPoochScene3D {
       });
 
       // Attach rich 3D Iranian Headwear, Facial Hair & Glasses directly onto the real Head bone!
+      // Note: Mixamo Armature is in centimeters (0.01 root scale), so scale accessories to match Head bone units!
       const accGroup = new THREE.Group();
+      accGroup.scale.setScalar(95);
       if (bones.Head) bones.Head.add(accGroup);
 
       const hatMat = new THREE.MeshStandardMaterial({ color: 0xb5956b, roughness: 0.88, side: THREE.DoubleSide });
@@ -695,13 +697,13 @@ export class GolYaPoochScene3D {
       const breathe = Math.sin(t * 1.6) * 0.025;
       const isSlamming = now < this.slamUntil;
 
-      // Seated torso, legs bent FORWARD under table & subtle breathing
+      // Upright torso & legs cleanly tucked down under the walnut table
       if (bones.Spine) bones.Spine.rotation.set(c.spineLean + breathe, 0, 0);
       if (bones.Spine1) bones.Spine1.rotation.set(0.06 + breathe * 0.5, 0, 0);
-      if (bones.LeftUpLeg) bones.LeftUpLeg.rotation.set(1.38, 0, 0);
-      if (bones.RightUpLeg) bones.RightUpLeg.rotation.set(1.38, 0, 0);
-      if (bones.LeftLeg) bones.LeftLeg.rotation.set(-1.35, 0, 0);
-      if (bones.RightLeg) bones.RightLeg.rotation.set(-1.35, 0, 0);
+      if (bones.LeftUpLeg) bones.LeftUpLeg.rotation.set(0.15, 0, 0);
+      if (bones.RightUpLeg) bones.RightUpLeg.rotation.set(0.15, 0, 0);
+      if (bones.LeftLeg) bones.LeftLeg.rotation.set(0.25, 0, 0);
+      if (bones.RightLeg) bones.RightLeg.rotation.set(0.25, 0, 0);
 
       // Expressive Head tracking hovered/selected hand & mood!
       let headYaw = Math.sin(t * 0.65) * 0.14;
@@ -729,24 +731,24 @@ export class GolYaPoochScene3D {
       const tremL = (stScreenR.tremor || 0) * Math.sin(t * 44) * 0.025;
       const slam = isSlamming ? 0.08 : 0;
 
-      // Character's RIGHT arm (appears on screen-left = 'opp_left') — negative X brings arm FORWARD onto table!
+      // Character's RIGHT arm (appears on screen-left = 'opp_left') — negative Z lowers arm down toward table!
       if (bones.RightArm) {
-        bones.RightArm.rotation.set(-c.armForward + slam, c.handSpread, c.armDown + wiggleR + tremR);
+        bones.RightArm.rotation.set(c.armForward + slam, -c.handSpread, -c.armDown + wiggleR + tremR);
       }
       if (bones.RightForeArm) {
-        bones.RightForeArm.rotation.set(-c.forearmBend, 0, c.forearmIn);
+        bones.RightForeArm.rotation.set(c.forearmBend, 0, -c.forearmIn);
       }
       if (bones.RightHand) {
         const flip = stScreenL.open ? 1.55 : -0.15;
         bones.RightHand.rotation.y += (flip - bones.RightHand.rotation.y) * 0.16;
       }
 
-      // Character's LEFT arm (appears on screen-right = 'opp_right')
+      // Character's LEFT arm (appears on screen-right = 'opp_right') — positive Z lowers arm down toward table!
       if (bones.LeftArm) {
-        bones.LeftArm.rotation.set(-c.armForward + slam, -c.handSpread, -c.armDown + wiggleL + tremL);
+        bones.LeftArm.rotation.set(c.armForward + slam, c.handSpread, c.armDown + wiggleL + tremL);
       }
       if (bones.LeftForeArm) {
-        bones.LeftForeArm.rotation.set(-c.forearmBend, 0, -c.forearmIn);
+        bones.LeftForeArm.rotation.set(c.forearmBend, 0, c.forearmIn);
       }
       if (bones.LeftHand) {
         const flip = stScreenR.open ? -1.55 : 0.15;
