@@ -18,8 +18,8 @@ export const DEFAULT_CHAR_CONFIG = {
   shoulderWidth: 1.0,
   spineLean: 0.12,
   hipsTilt: 0.0,
-  upLegL: -1.38,
-  upLegR: -1.38,
+  upLegL: 1.38,
+  upLegR: 1.38,
   kneeL: 1.38,
   kneeR: 1.38,
   footL: 0.0,
@@ -786,8 +786,8 @@ export class GolYaPoochScene3D {
       setBoneDelta('Hips', c.hipsTilt || 0, 0, 0);
       setBoneDelta('Spine', c.spineLean + breathe, 0, 0);
       setBoneDelta('Spine1', 0.05 + breathe * 0.5, 0, 0);
-      setBoneDelta('LeftUpLeg', c.upLegL ?? -1.38, 0, 0);
-      setBoneDelta('RightUpLeg', c.upLegR ?? -1.38, 0, 0);
+      setBoneDelta('LeftUpLeg', c.upLegL ?? 1.38, 0, 0);
+      setBoneDelta('RightUpLeg', c.upLegR ?? 1.38, 0, 0);
       setBoneDelta('LeftLeg', c.kneeL ?? 1.38, 0, 0);
       setBoneDelta('RightLeg', c.kneeR ?? 1.38, 0, 0);
       setBoneDelta('LeftFoot', c.footL || 0, 0, 0);
