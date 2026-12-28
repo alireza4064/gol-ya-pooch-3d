@@ -10,28 +10,28 @@ export const ROSTER_CONFIG_KEY = 'gol_ya_pooch_3d_roster_v1';
 
 export const DEFAULT_CHAR_CONFIG = {
   seatY: -1.18,
-  seatZ: -1.52,
-  scale: 1.58,
+  seatZ: -1.48,
+  scale: 1.56,
   headScale: 1.0,
   headWidth: 1.0,
   headHeight: 1.0,
   shoulderWidth: 1.0,
-  spineLean: 0.14,
+  spineLean: 0.12,
   hipsTilt: 0.0,
-  upLegL: 0.15,
-  upLegR: 0.15,
-  kneeL: 0.25,
-  kneeR: 0.25,
+  upLegL: -1.38,
+  upLegR: -1.38,
+  kneeL: 1.38,
+  kneeR: 1.38,
   footL: 0.0,
   footR: 0.0,
-  armDown: 0.86,
-  armForward: 0.92,
-  forearmBend: 0.55,
-  forearmIn: 0.28,
-  handSpread: 0.18,
+  armDown: 0.68,
+  armForward: 0.65,
+  forearmBend: 0.52,
+  forearmIn: 0.26,
+  handSpread: 0.12,
   wristL: 0.0,
   wristR: 0.0,
-  headPitch: 0.16,
+  headPitch: 0.12,
   headYawOffset: 0.0,
   tintColor: '#ffffff',
   roughness: 0.65,
@@ -46,8 +46,8 @@ export const DEFAULT_CHAR_CONFIG = {
   browAngle: 0.0,
   browHeight: 0.0,
   showCustomBrows: false,
-  boneOverrides: {},      // { [boneName]: { rx, ry, rz } } for surgical control over ANY of the 52 bones!
-  morphValues: {},        // { [morphName]: 0..1 } auto-discovered facial blendshapes on any .glb!
+  boneOverrides: {},
+  morphValues: {},
 };
 
 export function loadRosterConfig() {
@@ -356,6 +356,7 @@ export class GolYaPoochScene3D {
     this.gltfLoader.load(url, (gltf) => {
       const model = gltf.scene;
       const bones = {};
+      const baseQuats = {};
       const leftFingers = [];
       const rightFingers = [];
       const meshes = [];
@@ -369,6 +370,8 @@ export class GolYaPoochScene3D {
         if (n.isBone) {
           const clean = n.name.replace(/^mixamorig:?/i, '');
           bones[clean] = n;
+          // Save the exact original Mixamo rest-pose quaternion so every slider applies a clean relative delta!
+          baseQuats[clean] = n.quaternion.clone();
           if (/^LeftHand(Index|Middle|Ring|Pinky|Thumb)[123]$/i.test(clean)) {
             leftFingers.push({ bone: n, isThumb: /Thumb/i.test(clean), baseQuat: n.quaternion.clone() });
           } else if (/^RightHand(Index|Middle|Ring|Pinky|Thumb)[123]$/i.test(clean)) {
@@ -534,9 +537,10 @@ export class GolYaPoochScene3D {
 
       this.oppRoot.add(model);
       this.rig = {
-        model, bones, leftFingers, rightFingers, meshes,
+        model, bones, baseQuats, leftFingers, rightFingers, meshes,
         hats, beards, glasses, hatMat, hairMat,
         customBrows, browL, browR, morphTargets,
+        headYawCur: 0, headPitchCur: 0, handFlipL: 0, handFlipR: 0,
       };
       this.applyCharConfig(this.charConfig);
       if (typeof this.onRigReady === 'function') this.onRigReady(this.rig);
@@ -759,41 +763,50 @@ export class GolYaPoochScene3D {
     }
 
     // ==================== ANIMATE UNIFIED FULL-BODY RIGGED 3D CHARACTER ====================
+    // Always apply relative deltas on top of each bone's original Mixamo rest-pose quaternion (baseQuats)!
     if (this.rig) {
-      const { bones, leftFingers, rightFingers } = this.rig;
+      const { bones, baseQuats, leftFingers, rightFingers } = this.rig;
       const c = this.charConfig;
-      const breathe = Math.sin(t * 1.6) * 0.025;
+      const breathe = Math.sin(t * 1.6) * 0.02;
       const isSlamming = now < this.slamUntil;
+      const qEuler = new THREE.Euler(0, 0, 0, 'XYZ');
+      const qTmp = new THREE.Quaternion();
 
-      // Full-body Hips, Spine & Leg Controls (driven directly by Studio sliders!)
-      if (bones.Hips) bones.Hips.rotation.set(c.hipsTilt || 0, 0, 0);
-      if (bones.Spine) bones.Spine.rotation.set(c.spineLean + breathe, 0, 0);
-      if (bones.Spine1) bones.Spine1.rotation.set(0.06 + breathe * 0.5, 0, 0);
-      if (bones.LeftUpLeg) bones.LeftUpLeg.rotation.set(c.upLegL ?? 0.15, 0, 0);
-      if (bones.RightUpLeg) bones.RightUpLeg.rotation.set(c.upLegR ?? 0.15, 0, 0);
-      if (bones.LeftLeg) bones.LeftLeg.rotation.set(c.kneeL ?? 0.25, 0, 0);
-      if (bones.RightLeg) bones.RightLeg.rotation.set(c.kneeR ?? 0.25, 0, 0);
-      if (bones.LeftFoot) bones.LeftFoot.rotation.set(c.footL || 0, 0, 0);
-      if (bones.RightFoot) bones.RightFoot.rotation.set(c.footR || 0, 0, 0);
+      const setBoneDelta = (name, rx = 0, ry = 0, rz = 0) => {
+        const b = bones[name];
+        const base = baseQuats[name];
+        if (!b || !base) return;
+        const ov = c.boneOverrides && c.boneOverrides[name];
+        qEuler.set(rx + (ov?.rx || 0), ry + (ov?.ry || 0), rz + (ov?.rz || 0), 'XYZ');
+        qTmp.setFromEuler(qEuler);
+        b.quaternion.copy(base).multiply(qTmp);
+      };
+
+      // Full-body Hips, Spine & Seated Leg Controls (clean relative deltas from upright rest pose!)
+      setBoneDelta('Hips', c.hipsTilt || 0, 0, 0);
+      setBoneDelta('Spine', c.spineLean + breathe, 0, 0);
+      setBoneDelta('Spine1', 0.05 + breathe * 0.5, 0, 0);
+      setBoneDelta('LeftUpLeg', c.upLegL ?? -1.38, 0, 0);
+      setBoneDelta('RightUpLeg', c.upLegR ?? -1.38, 0, 0);
+      setBoneDelta('LeftLeg', c.kneeL ?? 1.38, 0, 0);
+      setBoneDelta('RightLeg', c.kneeR ?? 1.38, 0, 0);
+      setBoneDelta('LeftFoot', c.footL || 0, 0, 0);
+      setBoneDelta('RightFoot', c.footR || 0, 0, 0);
 
       // Expressive Head tracking hovered/selected hand & mood!
-      let headYaw = Math.sin(t * 0.65) * 0.14;
+      let headYaw = Math.sin(t * 0.65) * 0.12;
       let headPitch = c.headPitch;
-      if (this.selectedHandKey === 'opp_left' || this.hoveredHand === 'opp_left') { headYaw = -0.26; headPitch = c.headPitch + 0.14; }
-      else if (this.selectedHandKey === 'opp_right' || this.hoveredHand === 'opp_right') { headYaw = 0.26; headPitch = c.headPitch + 0.14; }
-      else if (this.oppMood === 'win') { headPitch = -0.1 + Math.sin(t * 8) * 0.08; }
-      else if (this.oppMood === 'lose') { headPitch = 0.34; }
-      else if (this.oppMood === 'nervous') { headYaw = Math.sin(t * 3.2) * 0.18; }
+      if (this.selectedHandKey === 'opp_left' || this.hoveredHand === 'opp_left') { headYaw = -0.24; headPitch = c.headPitch + 0.12; }
+      else if (this.selectedHandKey === 'opp_right' || this.hoveredHand === 'opp_right') { headYaw = 0.24; headPitch = c.headPitch + 0.12; }
+      else if (this.oppMood === 'win') { headPitch = -0.1 + Math.sin(t * 8) * 0.07; }
+      else if (this.oppMood === 'lose') { headPitch = 0.28; }
+      else if (this.oppMood === 'nervous') { headYaw = Math.sin(t * 3.2) * 0.16; }
 
-      if (bones.Head) {
-        const finalYaw = headYaw + (c.headYawOffset || 0);
-        bones.Head.rotation.y += (finalYaw - bones.Head.rotation.y) * 0.08;
-        bones.Head.rotation.x += (headPitch - bones.Head.rotation.x) * 0.08;
-        bones.Head.rotation.z = Math.sin(t * 0.9) * 0.03;
-      }
+      this.rig.headYawCur += (headYaw + (c.headYawOffset || 0) - this.rig.headYawCur) * 0.08;
+      this.rig.headPitchCur += (headPitch - this.rig.headPitchCur) * 0.08;
+      setBoneDelta('Head', this.rig.headPitchCur, this.rig.headYawCur, Math.sin(t * 0.9) * 0.025);
 
       // Pose Character's OWN REAL ARMS reaching forward onto the walnut table!
-      // Note: screen-left ('opp_left') is the character's RIGHT arm; screen-right ('opp_right') is the character's LEFT arm!
       const stScreenL = this.handStates.opp_left;
       const stScreenR = this.handStates.opp_right;
       const wiggleR = now < (stScreenL.wiggleUntil || 0) ? Math.sin(t * 34) * 0.12 : 0;
@@ -802,38 +815,27 @@ export class GolYaPoochScene3D {
       const tremL = (stScreenR.tremor || 0) * Math.sin(t * 44) * 0.025;
       const slam = isSlamming ? 0.08 : 0;
 
-      // Character's RIGHT arm (appears on screen-left = 'opp_left') — negative Z lowers arm down toward table!
-      if (bones.RightArm) {
-        bones.RightArm.rotation.set(c.armForward + slam, -c.handSpread, -c.armDown + wiggleR + tremR);
-      }
-      if (bones.RightForeArm) {
-        bones.RightForeArm.rotation.set(c.forearmBend, 0, -c.forearmIn);
-      }
-      if (bones.RightHand) {
-        const flip = (stScreenL.open ? 1.55 : -0.15) + (c.wristL || 0);
-        bones.RightHand.rotation.y += (flip - bones.RightHand.rotation.y) * 0.16;
-      }
+      // Character's RIGHT arm (screen-left = 'opp_left')
+      setBoneDelta('RightArm', c.armForward + slam, -c.handSpread, -c.armDown + wiggleR + tremR);
+      setBoneDelta('RightForeArm', c.forearmBend, 0, -c.forearmIn);
+      const targetFlipL = (stScreenL.open ? 1.55 : -0.15) + (c.wristL || 0);
+      this.rig.handFlipL += (targetFlipL - this.rig.handFlipL) * 0.16;
+      setBoneDelta('RightHand', 0, this.rig.handFlipL, 0);
 
-      // Character's LEFT arm (appears on screen-right = 'opp_right') — positive Z lowers arm down toward table!
-      if (bones.LeftArm) {
-        bones.LeftArm.rotation.set(c.armForward + slam, c.handSpread, c.armDown + wiggleL + tremL);
-      }
-      if (bones.LeftForeArm) {
-        bones.LeftForeArm.rotation.set(c.forearmBend, 0, c.forearmIn);
-      }
-      if (bones.LeftHand) {
-        const flip = (stScreenR.open ? -1.55 : 0.15) + (c.wristR || 0);
-        bones.LeftHand.rotation.y += (flip - bones.LeftHand.rotation.y) * 0.16;
-      }
+      // Character's LEFT arm (screen-right = 'opp_right')
+      setBoneDelta('LeftArm', c.armForward + slam, c.handSpread, c.armDown + wiggleL + tremL);
+      setBoneDelta('LeftForeArm', c.forearmBend, 0, c.forearmIn);
+      const targetFlipR = (stScreenR.open ? -1.55 : 0.15) + (c.wristR || 0);
+      this.rig.handFlipR += (targetFlipR - this.rig.handFlipR) * 0.16;
+      setBoneDelta('LeftHand', 0, this.rig.handFlipR, 0);
 
-      // Apply surgical per-bone custom overrides (for ALL 52 skeleton bones in the Pro Rig Inspector!)
+      // Apply any remaining surgical boneOverrides on non-core bones (Neck, Shoulders, Spine2, etc.)
       if (c.boneOverrides) {
+        const handled = new Set(['Hips', 'Spine', 'Spine1', 'LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg', 'LeftFoot', 'RightFoot', 'Head', 'RightArm', 'RightForeArm', 'RightHand', 'LeftArm', 'LeftForeArm', 'LeftHand']);
         Object.entries(c.boneOverrides).forEach(([bName, ov]) => {
-          const bn = bones[bName];
-          if (!bn || !ov) return;
-          if (ov.rx) bn.rotation.x += ov.rx;
-          if (ov.ry) bn.rotation.y += ov.ry;
-          if (ov.rz) bn.rotation.z += ov.rz;
+          if (!handled.has(bName) && bones[bName] && baseQuats[bName]) {
+            setBoneDelta(bName, 0, 0, 0);
+          }
         });
       }
 
