@@ -6,11 +6,14 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 export const CHAR_CONFIG_KEY = 'gol_ya_pooch_3d_char_config_v1';
+export const ROSTER_CONFIG_KEY = 'gol_ya_pooch_3d_roster_v1';
 
 export const DEFAULT_CHAR_CONFIG = {
   seatY: -1.18,
   seatZ: -1.52,
   scale: 1.58,
+  headScale: 1.0,
+  shoulderWidth: 1.0,
   spineLean: 0.14,
   armDown: 0.86,
   armForward: 0.92,
@@ -18,13 +21,34 @@ export const DEFAULT_CHAR_CONFIG = {
   forearmIn: 0.28,
   handSpread: 0.18,
   headPitch: 0.16,
+  headYawOffset: 0.0,
   tintColor: '#ffffff',
-  showGlasses: false,
-  showBeanie: false,
-  showMustache: false,
+  roughness: 0.65,
+  lampIntensity: 54,
+  hatStyle: 'none',       // 'none' | 'beanie' | 'flatcap' | 'scarf' | 'arakchin' | 'fedora'
+  hatColor: '#b5956b',
+  beardStyle: 'none',     // 'none' | 'thin' | 'handlebar' | 'goatee' | 'fullbeard'
+  hairColor: '#d8d2c8',
+  glassesStyle: 'none',   // 'none' | 'round' | 'sunglasses' | 'square'
 };
 
-export function loadCharConfig() {
+export function loadRosterConfig() {
+  try {
+    const raw = localStorage.getItem(ROSTER_CONFIG_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {}
+  return {};
+}
+
+export function saveRosterConfig(roster) {
+  try { localStorage.setItem(ROSTER_CONFIG_KEY, JSON.stringify(roster)); } catch {}
+}
+
+export function loadCharConfig(charId = null) {
+  const roster = loadRosterConfig();
+  if (charId && roster[charId]) {
+    return { ...DEFAULT_CHAR_CONFIG, ...roster[charId] };
+  }
   try {
     const raw = localStorage.getItem(CHAR_CONFIG_KEY);
     if (raw) return { ...DEFAULT_CHAR_CONFIG, ...JSON.parse(raw) };
@@ -335,55 +359,139 @@ export class GolYaPoochScene3D {
         }
       });
 
-      // Attach optional 3D Iranian accessories directly onto the real Head bone!
+      // Attach rich 3D Iranian Headwear, Facial Hair & Glasses directly onto the real Head bone!
       const accGroup = new THREE.Group();
-      if (bones.Head) {
-        bones.Head.add(accGroup);
-      }
+      if (bones.Head) bones.Head.add(accGroup);
 
-      // 1. Round Brass Glasses
-      const glasses = new THREE.Group();
-      const brassMat = new THREE.MeshStandardMaterial({ color: 0xd9a84e, metalness: 0.85, roughness: 0.22 });
-      const lensMat = new THREE.MeshPhysicalMaterial({ color: 0xd9f2ff, transparent: true, opacity: 0.24, roughness: 0.08 });
-      [-1, 1].forEach((s) => {
-        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.004, 10, 20), brassMat);
-        rim.position.set(s * 0.044, 0.095, 0.115);
-        glasses.add(rim);
-        const lens = new THREE.Mesh(new THREE.CircleGeometry(0.034, 18), lensMat);
-        lens.position.set(s * 0.044, 0.095, 0.115);
-        glasses.add(lens);
-      });
-      const bridge = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.025, 8), brassMat);
-      bridge.rotation.z = Math.PI / 2;
-      bridge.position.set(0, 0.1, 0.116);
-      glasses.add(bridge);
-      accGroup.add(glasses);
-
-      // 2. Knitted Traditional Beanie
-      const beanie = new THREE.Group();
-      const beanieMat = new THREE.MeshStandardMaterial({ color: 0xb5956b, roughness: 0.92 });
-      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.115, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.56), beanieMat);
-      dome.position.set(0, 0.135, -0.008);
-      beanie.add(dome);
-      const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.022, 10, 22), beanieMat);
-      cuff.rotation.x = Math.PI / 2 + 0.12;
-      cuff.position.set(0, 0.155, -0.005);
-      beanie.add(cuff);
-      accGroup.add(beanie);
-
-      // 3. Iranian Mustache
-      const mustache = new THREE.Group();
+      const hatMat = new THREE.MeshStandardMaterial({ color: 0xb5956b, roughness: 0.88, side: THREE.DoubleSide });
       const hairMat = new THREE.MeshStandardMaterial({ color: 0xd8d2c8, roughness: 0.85 });
+      const brassMat = new THREE.MeshStandardMaterial({ color: 0xd9a84e, metalness: 0.85, roughness: 0.22 });
+      const darkFrameMat = new THREE.MeshStandardMaterial({ color: 0x1a1512, roughness: 0.4, metalness: 0.3 });
+      const clearLensMat = new THREE.MeshPhysicalMaterial({ color: 0xd9f2ff, transparent: true, opacity: 0.24, roughness: 0.08 });
+      const sunLensMat = new THREE.MeshStandardMaterial({ color: 0x111014, roughness: 0.12, metalness: 0.55 });
+
+      // --- HEADWEAR COLLECTION ---
+      const hats = {};
+      // 1. Knitted Beanie (کلاه بافتنی)
+      const hBeanie = new THREE.Group();
+      const bDome = new THREE.Mesh(new THREE.SphereGeometry(0.118, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.56), hatMat);
+      bDome.position.set(0, 0.132, -0.008);
+      hBeanie.add(bDome);
+      const bCuff = new THREE.Mesh(new THREE.TorusGeometry(0.108, 0.022, 10, 22), hatMat);
+      bCuff.rotation.x = Math.PI / 2 + 0.12;
+      bCuff.position.set(0, 0.152, -0.005);
+      hBeanie.add(bCuff);
+      hats.beanie = hBeanie;
+
+      // 2. Vintage Iranian Flat Cap / Kopy (کلاه کپی آقا تقی)
+      const hFlat = new THREE.Group();
+      const fTop = new THREE.Mesh(new THREE.SphereGeometry(0.125, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.48), hatMat);
+      fTop.scale.set(1.04, 0.62, 1.18);
+      fTop.position.set(0, 0.155, 0.005);
+      hFlat.add(fTop);
+      const fBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.115, 0.014, 20, 1, false, -Math.PI * 0.45, Math.PI * 0.9), hatMat);
+      fBrim.position.set(0, 0.152, 0.075);
+      fBrim.rotation.x = 0.18;
+      hFlat.add(fBrim);
+      hats.flatcap = hFlat;
+
+      // 3. Traditional Draped Iranian Scarf (روسری سنتی خاله مهین)
+      const hScarf = new THREE.Group();
+      const sHood = new THREE.Mesh(new THREE.SphereGeometry(0.132, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.72), hatMat);
+      sHood.position.set(0, 0.115, -0.018);
+      sHood.rotation.x = -0.22;
+      hScarf.add(sHood);
+      const sDrape = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.165, 0.18, 20, 1, true), hatMat);
+      sDrape.position.set(0, 0.005, -0.025);
+      hScarf.add(sDrape);
+      hats.scarf = hScarf;
+
+      // 4. Traditional Arakchin (عرقچین سنتی)
+      const hArak = new THREE.Group();
+      const aCap = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.105, 0.075, 24), hatMat);
+      aCap.position.set(0, 0.175, -0.01);
+      hArak.add(aCap);
+      hats.arakchin = hArak;
+
+      // 5. Classic Fedora (کلاه شاپو)
+      const hFed = new THREE.Group();
+      const fedCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.105, 0.11, 22), hatMat);
+      fedCrown.position.set(0, 0.2, -0.005);
+      hFed.add(fedCrown);
+      const fedBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.178, 0.012, 28), hatMat);
+      fedBrim.position.set(0, 0.152, 0.0);
+      hFed.add(fedBrim);
+      hats.fedora = hFed;
+
+      Object.values(hats).forEach((h) => accGroup.add(h));
+
+      // --- FACIAL HAIR COLLECTION ---
+      const beards = {};
+      const makeStache = (r, len, tilt) => {
+        const g = new THREE.Group();
+        [-1, 1].forEach((s) => {
+          const st = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 6, 10), hairMat);
+          st.rotation.z = Math.PI / 2 - s * tilt;
+          st.position.set(s * (len * 0.65), 0.042, 0.118);
+          g.add(st);
+        });
+        return g;
+      };
+      beards.thin = makeStache(0.007, 0.032, 0.14);
+      beards.handlebar = makeStache(0.014, 0.042, 0.32);
+
+      const bGoatee = makeStache(0.01, 0.035, 0.2);
+      const gChin = new THREE.Mesh(new THREE.SphereGeometry(0.032, 14, 12), hairMat);
+      gChin.scale.set(0.9, 1.2, 0.65);
+      gChin.position.set(0, -0.005, 0.102);
+      bGoatee.add(gChin);
+      beards.goatee = bGoatee;
+
+      const bFull = makeStache(0.013, 0.04, 0.25);
+      const fJaw = new THREE.Mesh(new THREE.SphereGeometry(0.085, 18, 14, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55), hairMat);
+      fJaw.scale.set(0.95, 1.05, 0.92);
+      fJaw.position.set(0, 0.03, 0.032);
+      bFull.add(fJaw);
+      beards.fullbeard = bFull;
+
+      Object.values(beards).forEach((b) => accGroup.add(b));
+
+      // --- GLASSES COLLECTION ---
+      const glasses = {};
+      const makeRoundGlasses = (frameM, lensM) => {
+        const g = new THREE.Group();
+        [-1, 1].forEach((s) => {
+          const rim = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.004, 10, 20), frameM);
+          rim.position.set(s * 0.043, 0.095, 0.115);
+          g.add(rim);
+          const lens = new THREE.Mesh(new THREE.CircleGeometry(0.033, 18), lensM);
+          lens.position.set(s * 0.043, 0.095, 0.115);
+          g.add(lens);
+        });
+        const br = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.024, 8), frameM);
+        br.rotation.z = Math.PI / 2;
+        br.position.set(0, 0.1, 0.116);
+        g.add(br);
+        return g;
+      };
+      glasses.round = makeRoundGlasses(brassMat, clearLensMat);
+      glasses.sunglasses = makeRoundGlasses(darkFrameMat, sunLensMat);
+
+      const gSq = new THREE.Group();
       [-1, 1].forEach((s) => {
-        const st = new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.036, 6, 10), hairMat);
-        st.rotation.z = Math.PI / 2 - s * 0.26;
-        st.position.set(s * 0.024, 0.042, 0.118);
-        mustache.add(st);
+        const box = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.045, 0.008), clearLensMat);
+        box.position.set(s * 0.044, 0.095, 0.115);
+        gSq.add(box);
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(0.074, 0.051, 0.004), darkFrameMat);
+        frame.position.set(s * 0.044, 0.095, 0.112);
+        gSq.add(frame);
       });
-      accGroup.add(mustache);
+      glasses.square = gSq;
+
+      Object.values(glasses).forEach((g) => accGroup.add(g));
 
       this.oppRoot.add(model);
-      this.rig = { model, bones, leftFingers, rightFingers, meshes, glasses, beanie, mustache };
+      this.rig = { model, bones, leftFingers, rightFingers, meshes, hats, beards, glasses, hatMat, hairMat };
       this.applyCharConfig(this.charConfig);
     });
   }
@@ -394,13 +502,25 @@ export class GolYaPoochScene3D {
     const c = this.charConfig;
     this.rig.model.scale.setScalar(c.scale);
     this.rig.model.position.set(0, c.seatY, c.seatZ);
-    this.rig.glasses.visible = !!c.showGlasses;
-    this.rig.beanie.visible = !!c.showBeanie;
-    this.rig.mustache.visible = !!c.showMustache;
+
+    if (this.rig.bones.Head) this.rig.bones.Head.scale.setScalar(c.headScale || 1.0);
+    if (this.rig.bones.Spine2) this.rig.bones.Spine2.scale.set(c.shoulderWidth || 1.0, 1.0, 1.0);
+
+    // Toggle headwear, facial hair & glasses
+    Object.entries(this.rig.hats).forEach(([k, g]) => { g.visible = c.hatStyle === k; });
+    Object.entries(this.rig.beards).forEach(([k, g]) => { g.visible = c.beardStyle === k; });
+    Object.entries(this.rig.glasses).forEach(([k, g]) => { g.visible = c.glassesStyle === k; });
+    this.rig.hatMat.color.set(c.hatColor || '#b5956b');
+    this.rig.hairMat.color.set(c.hairColor || '#d8d2c8');
 
     const tint = new THREE.Color(c.tintColor || '#ffffff');
     this.rig.meshes.forEach((m) => {
-      if (m.material && m.material.color) m.material.color.copy(tint);
+      if (m.material) {
+        if (m.material.color) m.material.color.copy(tint);
+        if (typeof m.material.roughness === 'number' && typeof c.roughness === 'number') {
+          m.material.roughness = c.roughness;
+        }
+      }
     });
   }
 
@@ -456,19 +576,19 @@ export class GolYaPoochScene3D {
   }
 
   setOpponentCharacter(charId = 'taghi') {
-    // Distinct warm Iranian styling presets on the unified rigged 3D humanoid!
     const presets = {
-      taghi:   { showGlasses: false, showBeanie: false, showMustache: true,  tintColor: '#f5dec9' },
-      morteza: { showGlasses: false, showBeanie: true,  showMustache: true,  tintColor: '#ffe8d2' },
-      nader:   { showGlasses: true,  showBeanie: false, showMustache: true,  tintColor: '#e8e0d8' },
-      mahin:   { showGlasses: false, showBeanie: false, showMustache: false, tintColor: '#fff0e4' },
+      taghi:   { hatStyle: 'flatcap', hatColor: '#6e523a', beardStyle: 'thin',      hairColor: '#c4beb6', glassesStyle: 'none',  tintColor: '#f5dec9' },
+      morteza: { hatStyle: 'beanie',  hatColor: '#b5956b', beardStyle: 'handlebar', hairColor: '#ebe7e0', glassesStyle: 'none',  tintColor: '#ffe8d2' },
+      nader:   { hatStyle: 'none',    hatColor: '#5c4b3c', beardStyle: 'goatee',    hairColor: '#d0ccc4', glassesStyle: 'round', tintColor: '#e8e0d8' },
+      mahin:   { hatStyle: 'scarf',   hatColor: '#7a2538', beardStyle: 'none',      hairColor: '#3b2b23', glassesStyle: 'none',  tintColor: '#fff0e4' },
     };
-    const saved = loadCharConfig();
-    // Respect user's saved studio config if they customized it, otherwise apply character preset
-    if (!localStorage.getItem(CHAR_CONFIG_KEY) && presets[charId]) {
-      this.applyCharConfig(presets[charId]);
+    const roster = loadRosterConfig();
+    if (roster[charId]) {
+      this.applyCharConfig({ ...DEFAULT_CHAR_CONFIG, ...roster[charId] });
+    } else if (presets[charId]) {
+      this.applyCharConfig({ ...DEFAULT_CHAR_CONFIG, ...presets[charId] });
     } else {
-      this.applyCharConfig(saved);
+      this.applyCharConfig(loadCharConfig());
     }
   }
 
@@ -560,7 +680,8 @@ export class GolYaPoochScene3D {
     // Swinging overhead tungsten lamp
     this.lampPivot.rotation.z = Math.sin(t * 0.72) * 0.042;
     this.lampPivot.rotation.x = Math.cos(t * 0.55) * 0.018;
-    this.lampLight.intensity = 53.0 + Math.sin(t * 9.5) * 1.0 + Math.sin(t * 3.1) * 1.6;
+    const baseLamp = this.charConfig.lampIntensity || 54;
+    this.lampLight.intensity = baseLamp + Math.sin(t * 9.5) * 1.0 + Math.sin(t * 3.1) * 1.6;
 
     if (this.dustPoints) {
       this.dustPoints.rotation.y = t * 0.03;
@@ -592,7 +713,8 @@ export class GolYaPoochScene3D {
       else if (this.oppMood === 'nervous') { headYaw = Math.sin(t * 3.2) * 0.18; }
 
       if (bones.Head) {
-        bones.Head.rotation.y += (headYaw - bones.Head.rotation.y) * 0.08;
+        const finalYaw = headYaw + (c.headYawOffset || 0);
+        bones.Head.rotation.y += (finalYaw - bones.Head.rotation.y) * 0.08;
         bones.Head.rotation.x += (headPitch - bones.Head.rotation.x) * 0.08;
         bones.Head.rotation.z = Math.sin(t * 0.9) * 0.03;
       }

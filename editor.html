@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ویرایشگر کاراکتر ۳بعدی — گل یا پوچ</title>
+  <title>استودیو ساخت کاراکتر ۳بعدی — گل یا پوچ</title>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700;900&display=swap" rel="stylesheet" />
   <script type="importmap">
     {
@@ -19,65 +19,107 @@
     #studio-canvas { position: fixed; inset: 0; width: 100vw; height: 100dvh; display: block; }
     .panel {
       position: fixed;
-      top: 14px;
-      right: 14px;
-      bottom: 14px;
-      width: min(330px, 90vw);
-      background: rgba(18, 12, 8, 0.9);
-      border: 1.5px solid rgba(242, 191, 108, 0.42);
+      top: 12px;
+      right: 12px;
+      bottom: 12px;
+      width: min(360px, 92vw);
+      background: rgba(16, 11, 7, 0.92);
+      border: 1.5px solid rgba(242, 191, 108, 0.45);
       border-radius: 18px;
-      padding: 16px;
+      padding: 14px;
       overflow-y: auto;
-      backdrop-filter: blur(10px);
+      backdrop-filter: blur(12px);
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 10px;
       z-index: 10;
     }
-    h1 { font-size: 1.15rem; font-weight: 900; color: #ffebc7; }
-    .hint { font-size: 0.74rem; color: #cbb89d; line-height: 1.5; }
+    h1 { font-size: 1.08rem; font-weight: 900; color: #ffebc7; }
+    .hint { font-size: 0.72rem; color: #cbb89d; line-height: 1.5; }
+    .slot-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .slot-btn {
+      font-family: 'Vazirmatn', sans-serif;
+      font-size: 0.74rem;
+      font-weight: 800;
+      padding: 6px 4px;
+      border-radius: 9px;
+      border: 1px solid rgba(242, 191, 108, 0.35);
+      background: rgba(255, 255, 255, 0.05);
+      color: #d8c4a6;
+      cursor: pointer;
+    }
+    .slot-btn.active {
+      background: linear-gradient(180deg, #df9c3b, #9e5c14);
+      border-color: #ffe09e;
+      color: #fff8eb;
+    }
     .group {
       background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(242, 191, 108, 0.2);
+      border: 1px solid rgba(242, 191, 108, 0.22);
       border-radius: 12px;
       padding: 10px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 7px;
     }
-    .group-title { font-size: 0.8rem; font-weight: 900; color: #f4be63; }
-    label.row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.76rem; }
+    .group-title { font-size: 0.78rem; font-weight: 900; color: #f4be63; }
+    label.row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.74rem; }
     input[type="range"] { width: 145px; accent-color: #e4a03d; }
-    input[type="checkbox"] { width: 16px; height: 16px; accent-color: #e4a03d; }
+    input[type="text"], select {
+      font-family: 'Vazirmatn', sans-serif;
+      font-size: 0.76rem;
+      font-weight: 700;
+      background: rgba(12, 8, 5, 0.9);
+      color: #ffefd0;
+      border: 1px solid rgba(242, 191, 108, 0.4);
+      border-radius: 8px;
+      padding: 5px 8px;
+      width: 165px;
+    }
     .btn {
       font-family: 'Vazirmatn', sans-serif;
-      font-size: 0.85rem;
+      font-size: 0.8rem;
       font-weight: 800;
-      padding: 9px 14px;
+      padding: 8px 10px;
       border-radius: 10px;
-      border: 1px solid rgba(242, 191, 108, 0.5);
+      border: 1px solid rgba(242, 191, 108, 0.48);
       background: rgba(255, 255, 255, 0.08);
       color: #ffebc7;
       cursor: pointer;
       text-align: center;
       text-decoration: none;
     }
+    .btn:hover { background: rgba(255, 255, 255, 0.14); }
     .btn.gold { background: linear-gradient(180deg, #e09c3b, #9b5c15); border-color: #ffd88a; color: #fff8eb; }
-    .btn-row { display: flex; gap: 8px; }
-    .btn-row .btn { flex: 1; }
+    .btn.teal { background: linear-gradient(180deg, #278868, #165440); border-color: #7ee8c4; color: #effff9; }
+    .btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .btn-row .btn { flex: 1; min-width: 90px; }
+    textarea.export-box {
+      width: 100%;
+      height: 82px;
+      background: #0a0705;
+      color: #9be8c8;
+      border: 1px solid rgba(242, 191, 108, 0.35);
+      border-radius: 8px;
+      padding: 6px;
+      font-family: monospace;
+      font-size: 0.68rem;
+      direction: ltr;
+      resize: vertical;
+    }
     .toast {
       position: fixed;
       top: 18px;
       left: 50%;
       transform: translateX(-50%);
-      background: rgba(25, 17, 11, 0.95);
+      background: rgba(25, 17, 11, 0.96);
       border: 1.5px solid #f4be63;
       color: #fff2d6;
       padding: 8px 20px;
       border-radius: 999px;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       font-weight: 800;
-      z-index: 20;
+      z-index: 30;
       display: none;
     }
   </style>
@@ -87,63 +129,145 @@
   <div id="toast" class="toast">ذخیره شد!</div>
 
   <aside class="panel">
-    <h1>استودیو ویرایش کاراکتر ۳بعدی</h1>
-    <p class="hint">با ماوس روی صفحه بچرخون و زوم کن (Orbit). هر تغییری بدی و ذخیره کنی، مستقیم توی بازی اصلی اعمال می‌شه!</p>
+    <h1>استودیو ساخت کاراکتر ۳بعدی</h1>
+    <p class="hint">کاراکتر مورد نظرت رو انتخاب کن، ظاهر و ژستش رو بساز، توی بازی ذخیره کن و اگه خواستی خروجی JSON یا GLB بگیر و برام بفرست!</p>
+
+    <!-- Multi-Character Slot Selector -->
+    <div class="slot-bar" id="slot-bar">
+      <button class="slot-btn active" data-slot="taghi">آقا تقی</button>
+      <button class="slot-btn" data-slot="morteza">حاج مرتضی</button>
+      <button class="slot-btn" data-slot="nader">عمو نادر</button>
+      <button class="slot-btn" data-slot="mahin">خاله مهین</button>
+    </div>
 
     <div class="group">
-      <div class="group-title">تست زنده دست‌ها و مشت (استخوان‌های واقعی)</div>
+      <div class="group-title">هویت کاراکتر (نمایش در بازی)</div>
+      <label class="row"><span>نام کاراکتر</span><input id="t-name" type="text" maxlength="20" /></label>
+      <label class="row"><span>لقب / ویژگی</span><input id="t-trait" type="text" maxlength="28" /></label>
+      <label class="row"><span>دیالوگ کل‌کل</span><input id="t-quip" type="text" maxlength="60" placeholder="مثلاً: به چشمام نگاه کن!" /></label>
+    </div>
+
+    <div class="group">
+      <div class="group-title">تست زنده دست‌ها و واکنش چهره</div>
       <div class="btn-row">
-        <button id="btn-toggle-l" class="btn">باز/بسته دست چپ</button>
-        <button id="btn-toggle-r" class="btn">باز/بسته دست راست</button>
+        <button id="btn-toggle-l" class="btn">مشت/باز چپ</button>
+        <button id="btn-toggle-r" class="btn">مشت/باز راست</button>
+        <button id="btn-wiggle" class="btn">لرزش بلوف</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn mood-btn" data-mood="idle">عادی</button>
+        <button class="btn mood-btn" data-mood="nervous">مضطرب</button>
+        <button class="btn mood-btn" data-mood="win">خنده بُرد</button>
+        <button class="btn mood-btn" data-mood="lose">تعجب باخت</button>
       </div>
     </div>
 
     <div class="group">
-      <div class="group-title">جایگاه و حالت نشستن کاراکتر</div>
+      <div class="group-title">کلاه، سبیل، ریش و عینک ایرانی</div>
+      <label class="row">
+        <span>کلاه / روسری</span>
+        <select id="sel-hat">
+          <option value="none">بدون کلاه</option>
+          <option value="flatcap">کلاه کپی سنتی</option>
+          <option value="beanie">کلاه بافتنی</option>
+          <option value="scarf">روسری سنتی</option>
+          <option value="arakchin">عرقچین</option>
+          <option value="fedora">کلاه شاپو</option>
+        </select>
+      </label>
+      <label class="row"><span>رنگ کلاه / روسری</span><input id="c-hatColor" type="color" value="#b5956b" /></label>
+      <label class="row">
+        <span>سبیل و ریش</span>
+        <select id="sel-beard">
+          <option value="none">ندارد</option>
+          <option value="thin">سبیل باریک</option>
+          <option value="handlebar">سبیل پرپشت پهلوانی</option>
+          <option value="goatee">سبیل + ریش‌بزی</option>
+          <option value="fullbeard">ریش کامل</option>
+        </select>
+      </label>
+      <label class="row"><span>رنگ سبیل و ریش</span><input id="c-hairColor" type="color" value="#d8d2c8" /></label>
+      <label class="row">
+        <span>عینک</span>
+        <select id="sel-glasses">
+          <option value="none">ندارد</option>
+          <option value="round">عینک گرد برنجی</option>
+          <option value="sunglasses">عینک آفتابی دودی</option>
+          <option value="square">عینک مربعی کلاسیک</option>
+        </select>
+      </label>
+      <label class="row"><span>رنگ پوست و لباس</span><input id="c-tintColor" type="color" value="#ffffff" /></label>
+      <label class="row"><span>مات/براقیت</span><input id="s-roughness" type="range" min="0.2" max="1.0" step="0.02" /></label>
+      <label class="row"><span>شدت نور لامپ</span><input id="s-lampIntensity" type="range" min="25" max="90" step="1" /></label>
+    </div>
+
+    <div class="group">
+      <div class="group-title">تناسبات بدن و نشستن پشت میز</div>
+      <label class="row"><span>سایز کلی</span><input id="s-scale" type="range" min="1.1" max="2.2" step="0.02" /></label>
+      <label class="row"><span>سایز سر</span><input id="s-headScale" type="range" min="0.75" max="1.45" step="0.02" /></label>
+      <label class="row"><span>پهنای شونه</span><input id="s-shoulderWidth" type="range" min="0.75" max="1.4" step="0.02" /></label>
       <label class="row"><span>ارتفاع صندلی (Y)</span><input id="s-seatY" type="range" min="-2.2" max="-0.5" step="0.02" /></label>
-      <label class="row"><span>فاصله از میز (Z)</span><input id="s-seatZ" type="range" min="-2.5" max="-0.9" step="0.02" /></label>
-      <label class="row"><span>سایز کاراکتر</span><input id="s-scale" type="range" min="1.0" max="2.2" step="0.02" /></label>
-      <label class="row"><span>خم شدن بالاتنه</span><input id="s-spineLean" type="range" min="-0.2" max="0.7" step="0.02" /></label>
-      <label class="row"><span>زاویه سر</span><input id="s-headPitch" type="range" min="-0.4" max="0.6" step="0.02" /></label>
+      <label class="row"><span>فاصله از میز (Z)</span><input id="s-seatZ" type="range" min="-2.4" max="-0.9" step="0.02" /></label>
+      <label class="row"><span>خم بالاتنه</span><input id="s-spineLean" type="range" min="-0.2" max="0.65" step="0.02" /></label>
+      <label class="row"><span>خم سر (بالا/پایین)</span><input id="s-headPitch" type="range" min="-0.4" max="0.6" step="0.02" /></label>
+      <label class="row"><span>چرخش سر (چپ/راست)</span><input id="s-headYawOffset" type="range" min="-0.6" max="0.6" step="0.02" /></label>
     </div>
 
     <div class="group">
       <div class="group-title">زاویه بازوها و دست‌ها روی میز</div>
       <label class="row"><span>پایین آوردن بازو</span><input id="s-armDown" type="range" min="0.1" max="1.4" step="0.02" /></label>
-      <label class="row"><span>جلو آوردن بازو</span><input id="s-armForward" type="range" min="-0.4" max="1.4" step="0.02" /></label>
-      <label class="row"><span>خم ساعد (آرنج)</span><input id="s-forearmBend" type="range" min="0.0" max="1.8" step="0.02" /></label>
-      <label class="row"><span>جمع شدن ساعد به داخل</span><input id="s-forearmIn" type="range" min="-0.6" max="0.9" step="0.02" /></label>
+      <label class="row"><span>جلو آوردن بازو</span><input id="s-armForward" type="range" min="-0.2" max="1.5" step="0.02" /></label>
+      <label class="row"><span>خم آرنج</span><input id="s-forearmBend" type="range" min="0.0" max="1.7" step="0.02" /></label>
+      <label class="row"><span>جمع شدن ساعد</span><input id="s-forearmIn" type="range" min="-0.6" max="0.9" step="0.02" /></label>
       <label class="row"><span>فاصله دست‌ها</span><input id="s-handSpread" type="range" min="-0.4" max="0.6" step="0.02" /></label>
     </div>
 
     <div class="group">
-      <div class="group-title">اکسسوری ایرانی و رنگ</div>
-      <label class="row"><span>عینک گرد برنجی</span><input id="c-glasses" type="checkbox" /></label>
-      <label class="row"><span>کلاه بافتنی سنتی</span><input id="c-beanie" type="checkbox" /></label>
-      <label class="row"><span>سبیل ایرانی</span><input id="c-mustache" type="checkbox" /></label>
-      <label class="row"><span>رنگ و گرمای کاراکتر</span><input id="c-tint" type="color" value="#ffffff" /></label>
+      <div class="group-title">ورود مدل پایه .GLB دلخواه (Mixamo / Blender)</div>
+      <input id="file-glb" type="file" accept=".glb,.gltf" style="font-size:0.74rem;color:#cbb89d;" />
     </div>
 
     <div class="group">
-      <div class="group-title">ورود مدل .glb دلخواه (Mixamo / Blender)</div>
-      <input id="file-glb" type="file" accept=".glb,.gltf" style="font-size:0.75rem;color:#cbb89d;" />
+      <div class="group-title">ذخیره و خروجی برای ارسال به من</div>
+      <div class="btn-row">
+        <button id="btn-save" class="btn gold">ذخیره در بازی</button>
+        <button id="btn-reset" class="btn">بازنشانی</button>
+      </div>
+      <div class="btn-row">
+        <button id="btn-copy-json" class="btn teal">کپی JSON برای ارسال</button>
+        <button id="btn-dl-json" class="btn">دانلود JSON</button>
+      </div>
+      <button id="btn-export-glb" class="btn">خروجی فایل ۳بعدی (.GLB)</button>
+      <textarea id="export-out" class="export-box" readonly placeholder="اینجا کد JSON آماده ارسال نمایش داده می‌شه..."></textarea>
     </div>
 
-    <div class="btn-row">
-      <button id="btn-save" class="btn gold">ذخیره در بازی</button>
-      <button id="btn-reset" class="btn">بازنشانی</button>
-    </div>
     <a href="./index.html" class="btn">بازگشت به بازی اصلی →</a>
   </aside>
 
   <script type="module">
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-    import { GolYaPoochScene3D, CHAR_CONFIG_KEY, DEFAULT_CHAR_CONFIG, loadCharConfig } from './scene3d.js';
+    import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+    import {
+      GolYaPoochScene3D,
+      DEFAULT_CHAR_CONFIG,
+      loadRosterConfig,
+      saveRosterConfig,
+    } from './scene3d.js';
 
-    const cfg = loadCharConfig();
+    const SLOT_DEFAULTS = {
+      taghi:   { name: 'آقا تقی',   trait: 'زیرچشمی و بلوف‌باز',     quip: 'به چشمام نگاه کن... مطمئنی می‌تونی پیداش کنی؟', hatStyle: 'flatcap', hatColor: '#6e523a', beardStyle: 'thin',      hairColor: '#c4beb6', glassesStyle: 'none',  tintColor: '#f5dec9' },
+      morteza: { name: 'حاج مرتضی', trait: 'خوش‌خنده و زرنگ',        quip: 'چایی‌تو بخور و خوب نگاه کن!',                  hatStyle: 'beanie',  hatColor: '#b5956b', beardStyle: 'handlebar', hairColor: '#ebe7e0', glassesStyle: 'none',  tintColor: '#ffe8d2' },
+      nader:   { name: 'عمو نادر',  trait: 'کارآگاه تیزبین',         quip: 'پشت این عینک هیچی پنهون نمی‌مونه!',           hatStyle: 'none',    hatColor: '#5c4b3c', beardStyle: 'goatee',    hairColor: '#d0ccc4', glassesStyle: 'round', tintColor: '#e8e0d8' },
+      mahin:   { name: 'خاله مهین', trait: 'باهوش و شکست‌ناپذیر',    quip: 'خاله رو که نمی‌تونی گول بزنی مادر!',           hatStyle: 'scarf',   hatColor: '#7a2538', beardStyle: 'none',      hairColor: '#3b2b23', glassesStyle: 'none',  tintColor: '#fff0e4' },
+    };
+
+    const roster = loadRosterConfig();
+    let activeSlot = 'taghi';
+    let cfg = { ...DEFAULT_CHAR_CONFIG, ...SLOT_DEFAULTS[activeSlot], ...(roster[activeSlot] || {}) };
+
     const scene = new GolYaPoochScene3D(document.getElementById('studio-canvas'), null, cfg);
     scene.freeOrbit = true;
-    scene.camera.position.set(0.3, 1.85, 3.1);
+    scene.camera.position.set(0.32, 1.82, 3.05);
 
     const controls = new OrbitControls(scene.camera, scene.renderer.domElement);
     controls.target.set(0, 0.72, -0.85);
@@ -160,53 +284,140 @@
     };
     syncFists();
 
-    document.getElementById('btn-toggle-l').onclick = () => { leftOpen = !leftOpen; syncFists(); };
-    document.getElementById('btn-toggle-r').onclick = () => { rightOpen = !rightOpen; syncFists(); };
-
-    const sliders = ['seatY', 'seatZ', 'scale', 'spineLean', 'headPitch', 'armDown', 'armForward', 'forearmBend', 'forearmIn', 'handSpread'];
-    const syncInputs = () => {
-      sliders.forEach((k) => { document.getElementById(`s-${k}`).value = cfg[k]; });
-      document.getElementById('c-glasses').checked = !!cfg.showGlasses;
-      document.getElementById('c-beanie').checked = !!cfg.showBeanie;
-      document.getElementById('c-mustache').checked = !!cfg.showMustache;
-      document.getElementById('c-tint').value = cfg.tintColor || '#ffffff';
-    };
-    syncInputs();
-
-    sliders.forEach((k) => {
-      document.getElementById(`s-${k}`).oninput = (e) => {
-        cfg[k] = parseFloat(e.target.value);
-        scene.applyCharConfig(cfg);
-      };
-    });
-    document.getElementById('c-glasses').onchange = (e) => { cfg.showGlasses = e.target.checked; scene.applyCharConfig(cfg); };
-    document.getElementById('c-beanie').onchange = (e) => { cfg.showBeanie = e.target.checked; scene.applyCharConfig(cfg); };
-    document.getElementById('c-mustache').onchange = (e) => { cfg.showMustache = e.target.checked; scene.applyCharConfig(cfg); };
-    document.getElementById('c-tint').oninput = (e) => { cfg.tintColor = e.target.value; scene.applyCharConfig(cfg); };
-
-    document.getElementById('file-glb').onchange = (e) => {
-      const f = e.target.files?.[0];
-      if (!f) return;
-      const url = URL.createObjectURL(f);
-      scene.loadHumanoidGlb(url);
-    };
+    const sliders = [
+      'scale', 'headScale', 'shoulderWidth', 'seatY', 'seatZ',
+      'spineLean', 'headPitch', 'headYawOffset',
+      'armDown', 'armForward', 'forearmBend', 'forearmIn', 'handSpread',
+      'roughness', 'lampIntensity',
+    ];
 
     const flash = (msg) => {
       const t = document.getElementById('toast');
       t.textContent = msg;
       t.style.display = 'block';
-      setTimeout(() => { t.style.display = 'none'; }, 1800);
+      setTimeout(() => { t.style.display = 'none'; }, 2000);
     };
-    document.getElementById('btn-save').onclick = () => {
-      localStorage.setItem(CHAR_CONFIG_KEY, JSON.stringify(cfg));
-      flash('تنظیمات کاراکتر ۳بعدی در بازی ذخیره شد!');
+
+    const updateExportBox = () => {
+      roster[activeSlot] = { ...cfg };
+      document.getElementById('export-out').value = JSON.stringify(roster, null, 2);
     };
-    document.getElementById('btn-reset').onclick = () => {
-      Object.assign(cfg, DEFAULT_CHAR_CONFIG);
-      localStorage.removeItem(CHAR_CONFIG_KEY);
-      syncInputs();
+
+    const syncInputs = () => {
+      document.getElementById('t-name').value = cfg.name || '';
+      document.getElementById('t-trait').value = cfg.trait || '';
+      document.getElementById('t-quip').value = cfg.quip || '';
+      document.getElementById('sel-hat').value = cfg.hatStyle || 'none';
+      document.getElementById('c-hatColor').value = cfg.hatColor || '#b5956b';
+      document.getElementById('sel-beard').value = cfg.beardStyle || 'none';
+      document.getElementById('c-hairColor').value = cfg.hairColor || '#d8d2c8';
+      document.getElementById('sel-glasses').value = cfg.glassesStyle || 'none';
+      document.getElementById('c-tintColor').value = cfg.tintColor || '#ffffff';
+      sliders.forEach((k) => { document.getElementById(`s-${k}`).value = cfg[k]; });
       scene.applyCharConfig(cfg);
-      flash('تنظیمات به حالت پیش‌فرض برگشت.');
+      updateExportBox();
+    };
+    syncInputs();
+
+    // Switch character slots
+    document.getElementById('slot-bar').querySelectorAll('.slot-btn').forEach((btn) => {
+      btn.onclick = () => {
+        roster[activeSlot] = { ...cfg };
+        activeSlot = btn.dataset.slot;
+        document.querySelectorAll('.slot-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        cfg = { ...DEFAULT_CHAR_CONFIG, ...SLOT_DEFAULTS[activeSlot], ...(roster[activeSlot] || {}) };
+        syncInputs();
+      };
+    });
+
+    // Live tests
+    document.getElementById('btn-toggle-l').onclick = () => { leftOpen = !leftOpen; syncFists(); };
+    document.getElementById('btn-toggle-r').onclick = () => { rightOpen = !rightOpen; syncFists(); };
+    document.getElementById('btn-wiggle').onclick = () => { scene.triggerWiggle('opp_left'); scene.triggerWiggle('opp_right'); };
+    document.querySelectorAll('.mood-btn').forEach((b) => {
+      b.onclick = () => scene.setOpponentMood(b.dataset.mood);
+    });
+
+    // Live field bindings
+    ['name', 'trait', 'quip'].forEach((k) => {
+      document.getElementById(`t-${k}`).oninput = (e) => { cfg[k] = e.target.value; updateExportBox(); };
+    });
+    document.getElementById('sel-hat').onchange = (e) => { cfg.hatStyle = e.target.value; scene.applyCharConfig(cfg); updateExportBox(); };
+    document.getElementById('c-hatColor').oninput = (e) => { cfg.hatColor = e.target.value; scene.applyCharConfig(cfg); updateExportBox(); };
+    document.getElementById('sel-beard').onchange = (e) => { cfg.beardStyle = e.target.value; scene.applyCharConfig(cfg); updateExportBox(); };
+    document.getElementById('c-hairColor').oninput = (e) => { cfg.hairColor = e.target.value; scene.applyCharConfig(cfg); updateExportBox(); };
+    document.getElementById('sel-glasses').onchange = (e) => { cfg.glassesStyle = e.target.value; scene.applyCharConfig(cfg); updateExportBox(); };
+    document.getElementById('c-tintColor').oninput = (e) => { cfg.tintColor = e.target.value; scene.applyCharConfig(cfg); updateExportBox(); };
+    sliders.forEach((k) => {
+      document.getElementById(`s-${k}`).oninput = (e) => {
+        cfg[k] = parseFloat(e.target.value);
+        scene.applyCharConfig(cfg);
+        updateExportBox();
+      };
+    });
+
+    // Custom GLB import
+    document.getElementById('file-glb').onchange = (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      scene.loadHumanoidGlb(URL.createObjectURL(f));
+      flash('مدل .GLB جدید بارگذاری شد!');
+    };
+
+    // Save / Reset / Export JSON / Export GLB
+    document.getElementById('btn-save').onclick = () => {
+      roster[activeSlot] = { ...cfg };
+      saveRosterConfig(roster);
+      updateExportBox();
+      flash(`کاراکتر «${cfg.name || activeSlot}» توی بازی ذخیره شد!`);
+    };
+
+    document.getElementById('btn-reset').onclick = () => {
+      delete roster[activeSlot];
+      saveRosterConfig(roster);
+      cfg = { ...DEFAULT_CHAR_CONFIG, ...SLOT_DEFAULTS[activeSlot] };
+      syncInputs();
+      flash('به حالت پیش‌فرض برگشت.');
+    };
+
+    document.getElementById('btn-copy-json').onclick = () => {
+      updateExportBox();
+      const txt = document.getElementById('export-out').value;
+      navigator.clipboard?.writeText(txt).catch(() => {});
+      flash('کد JSON کپی شد! می‌تونی همین‌جا برام بفرستی.');
+    };
+
+    document.getElementById('btn-dl-json').onclick = () => {
+      updateExportBox();
+      const blob = new Blob([document.getElementById('export-out').value], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `gol-ya-pooch-3d-roster.json`;
+      a.click();
+      flash('فایل JSON دانلود شد!');
+    };
+
+    document.getElementById('btn-export-glb').onclick = () => {
+      if (!scene.oppRoot) return;
+      flash('در حال ساخت فایل .GLB...');
+      const exporter = new GLTFExporter();
+      exporter.parse(
+        scene.oppRoot,
+        (result) => {
+          const blob = new Blob([result], { type: 'model/gltf-binary' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = `char-${activeSlot}-custom.glb`;
+          a.click();
+          flash(`فایل char-${activeSlot}-custom.glb دانلود شد!`);
+        },
+        (err) => {
+          console.error(err);
+          flash('خطا در خروجی GLB — از خروجی JSON استفاده کن!');
+        },
+        { binary: true }
+      );
     };
   </script>
 </body>

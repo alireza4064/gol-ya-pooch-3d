@@ -1,7 +1,7 @@
 // Complete Playable 3D Cinematic Gol ya Pooch Engine (Iranian Qahveh-Khaneh Edition)
 // Full 2D-style menus (Splash, First-Time Setup, Home, Online/Bot Mode Tabs, Bot Difficulty Modal,
 // Matchmaking Roulette, Profile & History, Report, Pause-on-Background) + Heartbeat Meter Bar with Doubt Zone!
-import { GolYaPoochScene3D } from './scene3d.js';
+import { GolYaPoochScene3D, loadRosterConfig } from './scene3d.js';
 
 const STORAGE_KEY = 'gol_ya_pooch_3d_profile_v1';
 
@@ -938,8 +938,21 @@ function openProfileModal() {
   };
 }
 
+// Merge any user-customized character names/traits/quips saved from the 3D Character Studio (editor.html)!
+function applyCustomRosterMetadata() {
+  const custom = loadRosterConfig();
+  CHARACTERS.forEach((c) => {
+    const ov = custom[c.id];
+    if (!ov) return;
+    if (ov.name && ov.name.trim()) c.name = ov.name.trim();
+    if (ov.trait && ov.trait.trim()) c.trait = ov.trait.trim();
+    if (ov.quip && ov.quip.trim()) c.quips.bluff = [ov.quip.trim(), ...c.quips.bluff];
+  });
+}
+
 // ==================== INIT & EVENT WIRING ====================
 window.addEventListener('DOMContentLoaded', () => {
+  applyCustomRosterMetadata();
   scene3d = new GolYaPoochScene3D($('scene-canvas'), handleHandClick);
   scene3d.setOpponentCharacter('taghi');
 
