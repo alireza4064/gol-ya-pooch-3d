@@ -1,22 +1,51 @@
 // Real-Time Three.js 3D Qahveh-Khaneh Table, Swinging Tungsten Lamp, Volumetric Dust,
-// Persian Estekan Tea Glass, 2.5D Volumetric Curved Photorealistic Iranian Opponent,
-// & Anatomically Natural Sculpted 3D Hands (Proper Closed Fist <-> Palm-Up Open + Golden Gol Coin!)
+// Persian Estekan Tea Glass & ONE UNIFIED FULL-BODY SKELETALLY RIGGED 3D CHARACTER (Mixamo .glb)!
+// Zero detached arms, zero 4-arm artifacts — the character's OWN real arms, hands & 30 finger bones
+// rest on the table, clench into fists, and open to reveal the gleaming 3D golden Gol coin!
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
+export const CHAR_CONFIG_KEY = 'gol_ya_pooch_3d_char_config_v1';
+
+export const DEFAULT_CHAR_CONFIG = {
+  seatY: -1.18,
+  seatZ: -1.52,
+  scale: 1.58,
+  spineLean: 0.14,
+  armDown: 0.86,
+  armForward: 0.92,
+  forearmBend: 0.55,
+  forearmIn: 0.28,
+  handSpread: 0.18,
+  headPitch: 0.16,
+  tintColor: '#ffffff',
+  showGlasses: false,
+  showBeanie: false,
+  showMustache: false,
+};
+
+export function loadCharConfig() {
+  try {
+    const raw = localStorage.getItem(CHAR_CONFIG_KEY);
+    if (raw) return { ...DEFAULT_CHAR_CONFIG, ...JSON.parse(raw) };
+  } catch {}
+  return { ...DEFAULT_CHAR_CONFIG };
+}
+
 export class GolYaPoochScene3D {
-  constructor(canvas, onHandClick) {
+  constructor(canvas, onHandClick, customConfig = null) {
     this.canvas = canvas;
     this.onHandClick = onHandClick;
+    this.charConfig = customConfig ? { ...DEFAULT_CHAR_CONFIG, ...customConfig } : loadCharConfig();
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x0b0705);
-    this.scene.fog = new THREE.FogExp2(0x0b0705, 0.085);
+    this.scene.fog = new THREE.FogExp2(0x0b0705, 0.082);
 
     this.camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 40);
-    this.camBasePos = new THREE.Vector3(0.22, 2.18, 3.85);
+    this.camBasePos = new THREE.Vector3(0.18, 2.02, 3.55);
     this.camTargetPos = this.camBasePos.clone();
-    this.camLookAt = new THREE.Vector3(0, 0.94, -0.78);
+    this.camLookAt = new THREE.Vector3(0, 0.78, -0.68);
     this.camTargetLook = this.camLookAt.clone();
     this.camera.position.copy(this.camBasePos);
     this.shakeIntensity = 0;
@@ -28,7 +57,7 @@ export class GolYaPoochScene3D {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.2;
+    this.renderer.toneMappingExposure = 1.22;
 
     this.raycaster = new THREE.Raycaster();
     this.pointer = new THREE.Vector2();
@@ -36,7 +65,7 @@ export class GolYaPoochScene3D {
     this.hoveredHand = null;
     this.selectedHandKey = null;
     this.interactiveOwner = null;
-    this.oppMood = 'idle'; // 'idle' | 'nervous' | 'bluff' | 'win' | 'lose'
+    this.oppMood = 'idle';
     this.paused = false;
 
     this.handStates = {
@@ -46,18 +75,21 @@ export class GolYaPoochScene3D {
       me_right: { open: true, hasGol: false, wiggleUntil: 0, tremor: 0 },
     };
 
-    this.handMeshes = {};
+    this.rig = null; // Unified full-body Mixamo bone rig!
+    this.oppHandVisuals = {}; // Coins, rings & hit spheres attached directly to real 3D hand bones!
+    this.meHands = {};
     this.clickableMeshes = [];
     this.texLoader = new THREE.TextureLoader();
     this.gltfLoader = new GLTFLoader();
-    this.oppModelGroup = null;
+    this.curlSmooth = { opp_left: 1, opp_right: 1 };
+    this.worldPosTmp = new THREE.Vector3();
 
     this._buildRoomAndLights();
     this._buildWoodenTable();
     this._buildTeaGlass();
     this._buildDustParticles();
-    this._buildOpponentSeat();
-    this._buildHands();
+    this._buildOpponentHumanoid();
+    this._buildPlayerTableTokens();
     this._bindEvents();
     this._animate();
   }
@@ -91,9 +123,9 @@ export class GolYaPoochScene3D {
   }
 
   _buildRoomAndLights() {
-    this.scene.add(new THREE.AmbientLight(0x3a2417, 0.65));
+    this.scene.add(new THREE.AmbientLight(0x4a3122, 0.78));
 
-    const rim = new THREE.DirectionalLight(0x6398b0, 0.52);
+    const rim = new THREE.DirectionalLight(0x6fa6bf, 0.65);
     rim.position.set(-4, 4.2, -5.5);
     this.scene.add(rim);
 
@@ -123,8 +155,8 @@ export class GolYaPoochScene3D {
     bulb.position.y = -2.32;
     this.lampPivot.add(bulb);
 
-    // Warm 2700K tungsten overhead SpotLight shining DOWN onto table & hands
-    this.lampLight = new THREE.SpotLight(0xffb452, 52, 15, Math.PI / 2.65, 0.65, 1.35);
+    // Warm 2700K tungsten overhead SpotLight shining DOWN onto table & character
+    this.lampLight = new THREE.SpotLight(0xffb452, 54, 15, Math.PI / 2.55, 0.65, 1.35);
     this.lampLight.position.set(0, -2.3, 0);
     this.lampLight.target.position.set(0, -5.15, 0.08);
     this.lampLight.castShadow = true;
@@ -133,24 +165,23 @@ export class GolYaPoochScene3D {
     this.lampPivot.add(this.lampLight);
     this.lampPivot.add(this.lampLight.target);
 
-    // Warm tabletop bounce light illuminating the opponent & knuckles
-    this.tableBounce = new THREE.PointLight(0xffa947, 11, 7.5, 1.35);
-    this.tableBounce.position.set(0, 0.78, -0.35);
+    // Warm tabletop bounce light illuminating the character's face & hands
+    this.tableBounce = new THREE.PointLight(0xffa947, 13, 8, 1.3);
+    this.tableBounce.position.set(0, 0.85, -0.25);
     this.scene.add(this.tableBounce);
 
-    // Dedicated soft key light aimed at the seated photorealistic opponent
-    this.oppFaceLight = new THREE.SpotLight(0xffce85, 22, 10, Math.PI / 3.1, 0.78, 1.15);
-    this.oppFaceLight.position.set(0.3, 2.75, 0.75);
-    this.oppFaceLight.target.position.set(0, 1.32, -1.78);
+    // Soft face key light for clear expressions
+    this.oppFaceLight = new THREE.SpotLight(0xffd28e, 24, 10, Math.PI / 3.0, 0.78, 1.15);
+    this.oppFaceLight.position.set(0.4, 2.7, 0.9);
+    this.oppFaceLight.target.position.set(0, 1.15, -1.5);
     this.scene.add(this.oppFaceLight);
     this.scene.add(this.oppFaceLight.target);
 
-    // Volumetric warm light cone under the shade
     const coneGeo = new THREE.ConeGeometry(2.35, 3.2, 28, 1, true);
     const coneMat = new THREE.MeshBasicMaterial({
       color: 0xffc168,
       transparent: true,
-      opacity: 0.06,
+      opacity: 0.055,
       side: THREE.DoubleSide,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
@@ -160,20 +191,20 @@ export class GolYaPoochScene3D {
     this.lampPivot.add(cone);
 
     // Moody Qahveh-Khaneh textured back wall
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0x624a38, roughness: 0.94, metalness: 0.04 });
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x604836, roughness: 0.94, metalness: 0.04 });
     this.texLoader.load('./assets/room-bg.jpg', (tex) => {
       tex.colorSpace = THREE.SRGBColorSpace;
       wallMat.map = tex;
       wallMat.needsUpdate = true;
     });
-    const wall = new THREE.Mesh(new THREE.PlaneGeometry(14.5, 8.5), wallMat);
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(15, 8.8), wallMat);
     wall.position.set(0, 2.25, -4.5);
     this.scene.add(wall);
   }
 
   _buildWoodenTable() {
     const woodTex = this._createWoodTexture();
-    const topGeo = new THREE.BoxGeometry(4.6, 0.18, 2.9);
+    const topGeo = new THREE.BoxGeometry(4.6, 0.18, 2.8);
     const topMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.52, metalness: 0.08 });
     const tableTop = new THREE.Mesh(topGeo, topMat);
     tableTop.position.set(0, 0, 0);
@@ -190,8 +221,7 @@ export class GolYaPoochScene3D {
 
   _buildTeaGlass() {
     const teaGroup = new THREE.Group();
-    teaGroup.position.set(-1.72, 0.09, -0.45);
-
+    teaGroup.position.set(-1.68, 0.09, -0.45);
     const saucer = new THREE.Mesh(
       new THREE.CylinderGeometry(0.24, 0.18, 0.03, 24),
       new THREE.MeshStandardMaterial({ color: 0xd9cbb8, roughness: 0.3, metalness: 0.15 })
@@ -201,14 +231,7 @@ export class GolYaPoochScene3D {
 
     const tea = new THREE.Mesh(
       new THREE.CylinderGeometry(0.11, 0.095, 0.22, 20),
-      new THREE.MeshStandardMaterial({
-        color: 0xa63a0e,
-        emissive: 0x3b1000,
-        roughness: 0.15,
-        metalness: 0.1,
-        transparent: true,
-        opacity: 0.88,
-      })
+      new THREE.MeshStandardMaterial({ color: 0xa63a0e, emissive: 0x3b1000, roughness: 0.15, transparent: true, opacity: 0.88 })
     );
     tea.position.y = 0.14;
     tea.castShadow = true;
@@ -216,22 +239,15 @@ export class GolYaPoochScene3D {
 
     const glassRim = new THREE.Mesh(
       new THREE.CylinderGeometry(0.135, 0.105, 0.29, 20, 1, true),
-      new THREE.MeshPhysicalMaterial({
-        color: 0xffffff,
-        transparent: true,
-        opacity: 0.28,
-        roughness: 0.08,
-        side: THREE.DoubleSide,
-      })
+      new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.28, roughness: 0.08, side: THREE.DoubleSide })
     );
     glassRim.position.y = 0.17;
     teaGroup.add(glassRim);
-
     this.scene.add(teaGroup);
   }
 
   _buildDustParticles() {
-    const count = 85;
+    const count = 80;
     const pos = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
       pos[i * 3] = (Math.random() - 0.5) * 4.5;
@@ -242,9 +258,9 @@ export class GolYaPoochScene3D {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const mat = new THREE.PointsMaterial({
       color: 0xffd58a,
-      size: 0.032,
+      size: 0.03,
       transparent: true,
-      opacity: 0.45,
+      opacity: 0.42,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
@@ -252,286 +268,234 @@ export class GolYaPoochScene3D {
     this.scene.add(this.dustPoints);
   }
 
-  _createPortraitFeatherMask() {
-    // Seamless soft oval feather mask so the photorealistic cinema character melts naturally into the room
-    const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 256;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, 256, 256);
-    const g = ctx.createRadialGradient(128, 122, 58, 128, 128, 125);
-    g.addColorStop(0.0, '#ffffff');
-    g.addColorStop(0.64, '#ffffff');
-    g.addColorStop(0.86, '#707070');
-    g.addColorStop(1.0, '#000000');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 256, 256);
-    return new THREE.CanvasTexture(c);
-  }
-
-  _buildOpponentSeat() {
-    // 2.5D Volumetric Curved Cinema Character Relief (exact Pixar/Stop-Motion portrait with real 3D parallax bulge!)
-    this.oppGroup = new THREE.Group();
-    this.oppGroup.position.set(0, 1.32, -1.78);
-
-    const segs = 24;
-    const geo = new THREE.PlaneGeometry(2.38, 2.72, segs, segs);
-    const pos = geo.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i) / 1.19; // -1..1
-      const y = pos.getY(i) / 1.36; // -1..1
-      // Gentle volumetric dome bulge on face/torso for real 3D parallax as camera pans/zooms!
-      const distSq = x * x * 0.9 + (y - 0.08) * (y - 0.08) * 0.7;
-      const bulge = Math.max(0, 1 - distSq) * 0.34;
-      pos.setZ(i, bulge);
+  _buildOpponentHumanoid(url = './assets/models/Michelle.glb') {
+    if (this.oppRoot) {
+      this.scene.remove(this.oppRoot);
+      this.oppRoot = null;
     }
-    geo.computeVertexNormals();
+    this.oppRoot = new THREE.Group();
+    this.scene.add(this.oppRoot);
 
-    this.oppPortraitMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      emissive: 0x24160c,
-      emissiveIntensity: 0.42,
-      roughness: 0.58,
-      metalness: 0.04,
-      transparent: true,
-      alphaMap: this._createPortraitFeatherMask(),
-      depthWrite: false,
+    // Create interactive table visuals (golden coin, selection ring & hit sphere) for opponent's real Left & Right hands!
+    ['opp_left', 'opp_right'].forEach((key) => {
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd46b, transparent: true, opacity: 0.0, side: THREE.DoubleSide });
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.31, 32), ringMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(key === 'opp_left' ? -0.42 : 0.42, 0.098, -0.58);
+      this.scene.add(ring);
+
+      const coin = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.095, 0.095, 0.026, 24),
+        new THREE.MeshStandardMaterial({ color: 0xffcc48, emissive: 0x7a4a00, metalness: 0.92, roughness: 0.16 })
+      );
+      coin.visible = false;
+      coin.castShadow = true;
+      this.scene.add(coin);
+
+      const hitMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.38, 12, 12),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      hitMesh.userData.handKey = key;
+      this.scene.add(hitMesh);
+      this.clickableMeshes.push(hitMesh);
+
+      this.oppHandVisuals[key] = { ring, ringMat, coin, hitMesh };
     });
-    this.oppMesh = new THREE.Mesh(geo, this.oppPortraitMat);
-    this.oppGroup.add(this.oppMesh);
-    this.scene.add(this.oppGroup);
+
+    this.loadHumanoidGlb(url);
   }
 
-  setOpponentCharacter(charId = 'taghi') {
-    const sleeveColors = {
-      taghi: 0x5c2026,
-      morteza: 0x613c21,
-      nader: 0x204741,
-      mahin: 0x382842,
-    };
-    const hex = sleeveColors[charId] || 0x5c2026;
-    if (this.handMeshes.opp_left && this.handMeshes.opp_left.sleeveMat) {
-      this.handMeshes.opp_left.sleeveMat.color.setHex(hex);
-      this.handMeshes.opp_right.sleeveMat.color.setHex(hex);
-    }
+  loadHumanoidGlb(url) {
+    if (!this.oppRoot) return;
+    while (this.oppRoot.children.length) this.oppRoot.remove(this.oppRoot.children[0]);
+    this.rig = null;
 
-    // Automatically load a real sculpted 3D .glb character if present in ./assets/models/char-<id>.glb!
-    if (this.oppModelGroup) {
-      this.oppGroup.remove(this.oppModelGroup);
-      this.oppModelGroup = null;
-    }
-    this.oppMesh.visible = true;
-    this.setOpponentTexture(`./assets/char-${charId}.jpg`);
-
-    const glbPath = `./assets/models/char-${charId}.glb`;
-    fetch(glbPath, { method: 'HEAD' }).then((r) => {
-      if (!r.ok) return;
-      this.gltfLoader.load(glbPath, (gltf) => {
-        const model = gltf.scene;
-        const box = new THREE.Box3().setFromObject(model);
-        const size = box.getSize(new THREE.Vector3());
-        const scale = 2.38 / Math.max(size.y, 0.001);
-        model.scale.setScalar(scale);
-        box.setFromObject(model);
-        const center = box.getCenter(new THREE.Vector3());
-        // Tuck lower base neatly behind the wooden gameplay table edge & square face toward camera!
-        model.position.set(-center.x, -center.y - 0.36, -center.z + 0.08);
-        model.rotation.y = 0.22;
-        model.traverse((n) => {
-          if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; }
-        });
-        this.oppModelGroup = new THREE.Group();
-        this.oppModelGroup.add(model);
-        this.oppGroup.add(this.oppModelGroup);
-        this.oppMesh.visible = false;
-      });
-    }).catch(() => {});
-  }
-
-  setOpponentTexture(imgPath) {
-    this.texLoader.load(imgPath, (tex) => {
-      tex.colorSpace = THREE.SRGBColorSpace;
-      this.oppPortraitMat.map = tex;
-      this.oppPortraitMat.needsUpdate = true;
-    });
-  }
-
-  setOpponentMood(mood = 'idle') {
-    this.oppMood = mood;
-  }
-
-  setHandTremor(key, level = 0) {
-    if (this.handStates[key]) this.handStates[key].tremor = level;
-  }
-
-  clearAllTremors() {
-    Object.values(this.handStates).forEach((s) => { s.tremor = 0; });
-  }
-
-  _createSculptedHand(key, sleeveColorHex, isOpponent) {
-    const root = new THREE.Group();
-    const isLeftSlot = key.endsWith('left');
-    // Anatomically: player's left slot = left hand; opponent's left slot (screen left) = opponent's RIGHT hand!
-    const isLeftMesh = isOpponent ? !isLeftSlot : isLeftSlot;
-    const glbFile = isLeftMesh ? './assets/models/hand-left.glb' : './assets/models/hand-right.glb';
-    const dir = isOpponent ? 1 : -1;
-
-    const skinMat = new THREE.MeshStandardMaterial({
-      color: 0xdba078,
-      emissive: 0x2b1408,
-      emissiveIntensity: 0.34,
-      roughness: 0.58,
-      metalness: 0.03,
-      side: THREE.DoubleSide,
-    });
-    const sleeveMat = new THREE.MeshStandardMaterial({ color: sleeveColorHex, roughness: 0.8 });
-    const cuffMat = new THREE.MeshStandardMaterial({ color: 0x261810, roughness: 0.88 });
-    const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd46b, transparent: true, opacity: 0.0, side: THREE.DoubleSide });
-
-    // Slim forearm & rolled shirt sleeve transitioning smoothly into the real 3D wrist
-    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.145, 0.8, 20), sleeveMat);
-    sleeve.rotation.x = Math.PI / 2;
-    sleeve.position.set(0, 0.165, -dir * 0.44);
-    sleeve.castShadow = true;
-    root.add(sleeve);
-
-    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.108, 0.02, 10, 20), cuffMat);
-    cuff.position.set(0, 0.165, -dir * 0.06);
-    root.add(cuff);
-
-    // Hand Pivot elevated cleanly above the walnut tabletop (flips palm-down Fist <-> palm-up Open Hand!)
-    const handPivot = new THREE.Group();
-    handPivot.position.set(0, 0.195, dir * 0.02);
-    root.add(handPivot);
-
-    const handObj = {
-      root,
-      handPivot,
-      bones: [],
-      thumbBones: [],
-      curlFactor: 0,
-      isLeftMesh,
-      coin: null,
-      ringMat,
-      sleeveMat,
-      dir,
-      basePos: new THREE.Vector3(),
-      isOpponent,
-    };
-
-    // Load real anatomically sculpted, skeletally rigged 3D human hand (.glb)!
-    this.gltfLoader.load(glbFile, (gltf) => {
+    this.gltfLoader.load(url, (gltf) => {
       const model = gltf.scene;
-      model.scale.setScalar(2.75);
-      // In WebXR generic-hand GLB, fingers extend along -Y and knuckles face +Z.
-      // Rotating +90deg around X maps fingers -> -Z (straight forward!) and knuckles -> +Y (flat palm-down on table!).
-      model.rotation.set(Math.PI / 2, 0, 0);
-      model.position.set(0, 0, -0.14);
+      const bones = {};
+      const leftFingers = [];
+      const rightFingers = [];
+      const meshes = [];
 
-      const orientGroup = new THREE.Group();
-      orientGroup.rotation.y = isOpponent ? Math.PI : 0;
-      orientGroup.add(model);
-
-      model.traverse((node) => {
-        if (node.isMesh || node.isSkinnedMesh) {
-          node.material = skinMat;
-          node.castShadow = true;
-          node.receiveShadow = true;
+      model.traverse((n) => {
+        if (n.isMesh || n.isSkinnedMesh) {
+          n.castShadow = true;
+          n.receiveShadow = true;
+          meshes.push(n);
         }
-        if (node.isBone || node.type === 'Object3D') {
-          const n = (node.name || '').toLowerCase();
-          if (n.includes('phalanx-proximal') || n.includes('phalanx-intermediate') || n.includes('phalanx-distal')) {
-            if (n.includes('thumb')) {
-              handObj.thumbBones.push({ bone: node, baseQuat: node.quaternion.clone() });
-            } else {
-              const weight = n.includes('proximal') ? 1.25 : n.includes('intermediate') ? 1.35 : 1.05;
-              handObj.bones.push({ bone: node, baseQuat: node.quaternion.clone(), weight });
-            }
-          } else if (n.includes('thumb-metacarpal')) {
-            handObj.thumbBones.push({ bone: node, baseQuat: node.quaternion.clone(), isMeta: true });
+        if (n.isBone) {
+          const clean = n.name.replace(/^mixamorig:?/i, '');
+          bones[clean] = n;
+          if (/^LeftHand(Index|Middle|Ring|Pinky|Thumb)[123]$/i.test(clean)) {
+            leftFingers.push({ bone: n, isThumb: /Thumb/i.test(clean), baseQuat: n.quaternion.clone() });
+          } else if (/^RightHand(Index|Middle|Ring|Pinky|Thumb)[123]$/i.test(clean)) {
+            rightFingers.push({ bone: n, isThumb: /Thumb/i.test(clean), baseQuat: n.quaternion.clone() });
           }
         }
       });
 
-      handPivot.add(orientGroup);
+      // Attach optional 3D Iranian accessories directly onto the real Head bone!
+      const accGroup = new THREE.Group();
+      if (bones.Head) {
+        bones.Head.add(accGroup);
+      }
+
+      // 1. Round Brass Glasses
+      const glasses = new THREE.Group();
+      const brassMat = new THREE.MeshStandardMaterial({ color: 0xd9a84e, metalness: 0.85, roughness: 0.22 });
+      const lensMat = new THREE.MeshPhysicalMaterial({ color: 0xd9f2ff, transparent: true, opacity: 0.24, roughness: 0.08 });
+      [-1, 1].forEach((s) => {
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.004, 10, 20), brassMat);
+        rim.position.set(s * 0.044, 0.095, 0.115);
+        glasses.add(rim);
+        const lens = new THREE.Mesh(new THREE.CircleGeometry(0.034, 18), lensMat);
+        lens.position.set(s * 0.044, 0.095, 0.115);
+        glasses.add(lens);
+      });
+      const bridge = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.025, 8), brassMat);
+      bridge.rotation.z = Math.PI / 2;
+      bridge.position.set(0, 0.1, 0.116);
+      glasses.add(bridge);
+      accGroup.add(glasses);
+
+      // 2. Knitted Traditional Beanie
+      const beanie = new THREE.Group();
+      const beanieMat = new THREE.MeshStandardMaterial({ color: 0xb5956b, roughness: 0.92 });
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.115, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.56), beanieMat);
+      dome.position.set(0, 0.135, -0.008);
+      beanie.add(dome);
+      const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.022, 10, 22), beanieMat);
+      cuff.rotation.x = Math.PI / 2 + 0.12;
+      cuff.position.set(0, 0.155, -0.005);
+      beanie.add(cuff);
+      accGroup.add(beanie);
+
+      // 3. Iranian Mustache
+      const mustache = new THREE.Group();
+      const hairMat = new THREE.MeshStandardMaterial({ color: 0xd8d2c8, roughness: 0.85 });
+      [-1, 1].forEach((s) => {
+        const st = new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.036, 6, 10), hairMat);
+        st.rotation.z = Math.PI / 2 - s * 0.26;
+        st.position.set(s * 0.024, 0.042, 0.118);
+        mustache.add(st);
+      });
+      accGroup.add(mustache);
+
+      this.oppRoot.add(model);
+      this.rig = { model, bones, leftFingers, rightFingers, meshes, glasses, beanie, mustache };
+      this.applyCharConfig(this.charConfig);
     });
-
-    // 3D Gleaming Golden Gol Coin (sits inside palm; visible when palm flips open!)
-    const coin = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.105, 0.105, 0.028, 28),
-      new THREE.MeshStandardMaterial({
-        color: 0xffcc48,
-        emissive: 0x7a4a00,
-        metalness: 0.92,
-        roughness: 0.16,
-      })
-    );
-    coin.position.set(0, 0.24, dir * 0.24);
-    coin.visible = false;
-    coin.castShadow = true;
-    root.add(coin);
-    handObj.coin = coin;
-
-    // Golden Table Selection Glow Ring
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.35, 32), ringMat);
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.set(0, 0.098, dir * 0.24);
-    root.add(ring);
-
-    // Generous invisible touch hit-sphere
-    const hitMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(0.42, 12, 12),
-      new THREE.MeshBasicMaterial({ visible: false })
-    );
-    hitMesh.position.set(0, 0.18, dir * 0.24);
-    hitMesh.userData.handKey = key;
-    root.add(hitMesh);
-    this.clickableMeshes.push(hitMesh);
-
-    this.scene.add(root);
-    return handObj;
   }
 
-  _buildHands() {
-    const oppL = this._createSculptedHand('opp_left', 0x5c2026, true);
-    oppL.basePos.set(-0.66, 0.05, -0.58);
-    oppL.root.position.copy(oppL.basePos);
+  applyCharConfig(cfg) {
+    this.charConfig = { ...this.charConfig, ...cfg };
+    if (!this.rig) return;
+    const c = this.charConfig;
+    this.rig.model.scale.setScalar(c.scale);
+    this.rig.model.position.set(0, c.seatY, c.seatZ);
+    this.rig.glasses.visible = !!c.showGlasses;
+    this.rig.beanie.visible = !!c.showBeanie;
+    this.rig.mustache.visible = !!c.showMustache;
 
-    const oppR = this._createSculptedHand('opp_right', 0x5c2026, true);
-    oppR.basePos.set(0.66, 0.05, -0.58);
-    oppR.root.position.copy(oppR.basePos);
-
-    const meL = this._createSculptedHand('me_left', 0x1f4b46, false);
-    meL.basePos.set(-0.7, 0.05, 0.86);
-    meL.root.position.copy(meL.basePos);
-
-    const meR = this._createSculptedHand('me_right', 0x1f4b46, false);
-    meR.basePos.set(0.7, 0.05, 0.86);
-    meR.root.position.copy(meR.basePos);
-
-    this.handMeshes = { opp_left: oppL, opp_right: oppR, me_left: meL, me_right: meR };
+    const tint = new THREE.Color(c.tintColor || '#ffffff');
+    this.rig.meshes.forEach((m) => {
+      if (m.material && m.material.color) m.material.color.copy(tint);
+    });
   }
+
+  // Minimal clean player hiding pads (ONLY visible when it is YOUR turn to hide the Gol!)
+  _buildPlayerTableTokens() {
+    ['me_left', 'me_right'].forEach((key) => {
+      const isLeft = key === 'me_left';
+      const g = new THREE.Group();
+      g.position.set(isLeft ? -0.68 : 0.68, 0.11, 0.82);
+
+      // Clean warm leather/brass Persian hiding cup/pad for player's own choice (no clunky detached cylinders!)
+      const base = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24, 0.28, 0.08, 28),
+        new THREE.MeshStandardMaterial({ color: 0x224a44, roughness: 0.45, metalness: 0.25 })
+      );
+      base.castShadow = true;
+      base.receiveShadow = true;
+      g.add(base);
+
+      const lid = new THREE.Mesh(
+        new THREE.SphereGeometry(0.23, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.55),
+        new THREE.MeshStandardMaterial({ color: 0xdba078, roughness: 0.55, metalness: 0.06 })
+      );
+      lid.position.y = 0.04;
+      lid.castShadow = true;
+      g.add(lid);
+
+      const coin = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.1, 0.1, 0.028, 24),
+        new THREE.MeshStandardMaterial({ color: 0xffcc48, emissive: 0x7a4a00, metalness: 0.92, roughness: 0.16 })
+      );
+      coin.position.y = 0.22;
+      coin.visible = false;
+      g.add(coin);
+
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd46b, transparent: true, opacity: 0.0, side: THREE.DoubleSide });
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.37, 32), ringMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = -0.01;
+      g.add(ring);
+
+      const hitMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.42, 12, 12),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      hitMesh.userData.handKey = key;
+      g.add(hitMesh);
+      this.clickableMeshes.push(hitMesh);
+
+      this.scene.add(g);
+      this.meHands[key] = { root: g, lid, coin, ringMat, basePos: g.position.clone() };
+    });
+  }
+
+  setOpponentCharacter(charId = 'taghi') {
+    // Distinct warm Iranian styling presets on the unified rigged 3D humanoid!
+    const presets = {
+      taghi:   { showGlasses: false, showBeanie: false, showMustache: true,  tintColor: '#f5dec9' },
+      morteza: { showGlasses: false, showBeanie: true,  showMustache: true,  tintColor: '#ffe8d2' },
+      nader:   { showGlasses: true,  showBeanie: false, showMustache: true,  tintColor: '#e8e0d8' },
+      mahin:   { showGlasses: false, showBeanie: false, showMustache: false, tintColor: '#fff0e4' },
+    };
+    const saved = loadCharConfig();
+    // Respect user's saved studio config if they customized it, otherwise apply character preset
+    if (!localStorage.getItem(CHAR_CONFIG_KEY) && presets[charId]) {
+      this.applyCharConfig(presets[charId]);
+    } else {
+      this.applyCharConfig(saved);
+    }
+  }
+
+  setOpponentTexture() {}
+  setOpponentMood(mood = 'idle') { this.oppMood = mood; }
+  setHandTremor(key, level = 0) { if (this.handStates[key]) this.handStates[key].tremor = level; }
+  clearAllTremors() { Object.values(this.handStates).forEach((s) => { s.tremor = 0; }); }
 
   setModeView(mode, snap = false) {
     if (mode === 'top_down' || mode === 'hide') {
-      this.camTargetPos.set(0, 3.25, 2.25);
-      this.camTargetLook.set(0, 0.25, 0.05);
+      this.camTargetPos.set(0, 3.05, 2.35);
+      this.camTargetLook.set(0, 0.22, 0.15);
     } else if (mode === 'over_shoulder' || mode === 'guess') {
-      this.camTargetPos.set(-0.22, 2.08, 3.72);
-      this.camTargetLook.set(0, 0.96, -0.82);
+      this.camTargetPos.set(-0.18, 1.92, 3.45);
+      this.camTargetLook.set(0, 0.88, -0.78);
     } else if (mode === 'zoom_opp_left') {
-      this.camTargetPos.set(-0.54, 1.56, 2.28);
-      this.camTargetLook.set(-0.44, 0.56, -0.82);
+      this.camTargetPos.set(-0.48, 1.48, 2.05);
+      this.camTargetLook.set(-0.36, 0.45, -0.72);
     } else if (mode === 'zoom_opp_right') {
-      this.camTargetPos.set(0.54, 1.56, 2.28);
-      this.camTargetLook.set(0.44, 0.56, -0.82);
+      this.camTargetPos.set(0.48, 1.48, 2.05);
+      this.camTargetLook.set(0.36, 0.45, -0.72);
     } else if (mode === 'establishing') {
-      this.camTargetPos.set(0.28, 2.26, 3.92);
-      this.camTargetLook.set(0, 0.94, -0.74);
+      this.camTargetPos.set(0.22, 2.08, 3.65);
+      this.camTargetLook.set(0, 0.88, -0.75);
     } else {
       this.camTargetPos.copy(this.camBasePos);
-      this.camTargetLook.set(0, 0.94, -0.78);
+      this.camTargetLook.set(0, 0.78, -0.68);
     }
     if (snap) {
       this.camera.position.copy(this.camTargetPos);
@@ -594,93 +558,151 @@ export class GolYaPoochScene3D {
     const now = performance.now();
 
     // Swinging overhead tungsten lamp
-    this.lampPivot.rotation.z = Math.sin(t * 0.72) * 0.045;
+    this.lampPivot.rotation.z = Math.sin(t * 0.72) * 0.042;
     this.lampPivot.rotation.x = Math.cos(t * 0.55) * 0.018;
-    this.lampLight.intensity = 51.0 + Math.sin(t * 9.5) * 1.0 + Math.sin(t * 3.1) * 1.6;
+    this.lampLight.intensity = 53.0 + Math.sin(t * 9.5) * 1.0 + Math.sin(t * 3.1) * 1.6;
 
     if (this.dustPoints) {
-      this.dustPoints.rotation.y = t * 0.032;
+      this.dustPoints.rotation.y = t * 0.03;
       this.dustPoints.position.y = Math.sin(t * 0.6) * 0.05;
     }
 
-    // Alive 2.5D Volumetric Photorealistic Opponent (breathing, subtle lean-in, glance toward selected hand!)
-    if (this.oppGroup) {
-      const breathe = Math.sin(t * 1.55) * 0.022;
-      let targetYaw = Math.sin(t * 0.6) * 0.05;
-      let targetZ = -1.78;
-      if (this.selectedHandKey === 'opp_left' || this.hoveredHand === 'opp_left') targetYaw = -0.1;
-      else if (this.selectedHandKey === 'opp_right' || this.hoveredHand === 'opp_right') targetYaw = 0.1;
-      if (this.oppMood === 'nervous') targetZ = -1.84;
-      else if (this.oppMood === 'bluff' || this.oppMood === 'win') targetZ = -1.68;
+    // ==================== ANIMATE UNIFIED FULL-BODY RIGGED 3D CHARACTER ====================
+    if (this.rig) {
+      const { bones, leftFingers, rightFingers } = this.rig;
+      const c = this.charConfig;
+      const breathe = Math.sin(t * 1.6) * 0.025;
+      const isSlamming = now < this.slamUntil;
 
-      this.oppGroup.position.y = 1.32 + breathe;
-      this.oppGroup.position.z += (targetZ - this.oppGroup.position.z) * 0.06;
-      this.oppGroup.rotation.y += (targetYaw - this.oppGroup.rotation.y) * 0.06;
-      this.oppGroup.rotation.z = Math.sin(t * 0.85) * 0.015;
-    }
+      // Seated torso, legs bent FORWARD under table & subtle breathing
+      if (bones.Spine) bones.Spine.rotation.set(c.spineLean + breathe, 0, 0);
+      if (bones.Spine1) bones.Spine1.rotation.set(0.06 + breathe * 0.5, 0, 0);
+      if (bones.LeftUpLeg) bones.LeftUpLeg.rotation.set(1.38, 0, 0);
+      if (bones.RightUpLeg) bones.RightUpLeg.rotation.set(1.38, 0, 0);
+      if (bones.LeftLeg) bones.LeftLeg.rotation.set(-1.35, 0, 0);
+      if (bones.RightLeg) bones.RightLeg.rotation.set(-1.35, 0, 0);
 
-    // Smooth camera glide + damped impact shake
-    this.camera.position.lerp(this.camTargetPos, 0.075);
-    this.camLookAt.lerp(this.camTargetLook, 0.085);
-    if (this.shakeIntensity > 0.001) {
-      this.camera.position.x += (Math.random() - 0.5) * this.shakeIntensity;
-      this.camera.position.y += (Math.random() - 0.5) * this.shakeIntensity;
-      this.shakeIntensity *= 0.84;
-    } else {
-      this.shakeIntensity = 0;
-    }
-    this.camera.lookAt(this.camLookAt);
+      // Expressive Head tracking hovered/selected hand & mood!
+      let headYaw = Math.sin(t * 0.65) * 0.14;
+      let headPitch = c.headPitch;
+      if (this.selectedHandKey === 'opp_left' || this.hoveredHand === 'opp_left') { headYaw = -0.26; headPitch = c.headPitch + 0.14; }
+      else if (this.selectedHandKey === 'opp_right' || this.hoveredHand === 'opp_right') { headYaw = 0.26; headPitch = c.headPitch + 0.14; }
+      else if (this.oppMood === 'win') { headPitch = -0.1 + Math.sin(t * 8) * 0.08; }
+      else if (this.oppMood === 'lose') { headPitch = 0.34; }
+      else if (this.oppMood === 'nervous') { headYaw = Math.sin(t * 3.2) * 0.18; }
 
-    // Update each anatomically natural 3D hand!
-    const isSlamming = now < this.slamUntil;
-    Object.entries(this.handMeshes).forEach(([key, h]) => {
-      const st = this.handStates[key];
-      const isSelected = this.selectedHandKey === key;
-      const isHovered = this.hoveredHand === key;
-      const isWiggling = now < (st.wiggleUntil || 0);
-      const tremor = st.tremor || 0;
-
-      const tremorX = tremor > 0 ? Math.sin(t * 44 + key.length) * 0.01 * tremor : 0;
-      const tremorY = tremor > 0 ? Math.cos(t * 36) * 0.005 * tremor : 0;
-      const targetZ = h.basePos.z + (isSelected ? h.dir * 0.14 : 0);
-      const slamDrop = isSlamming ? -0.05 : 0;
-      const targetY = h.basePos.y + slamDrop + tremorY + (isSelected ? 0.065 : isHovered ? 0.038 : 0) + Math.sin(t * 1.7 + key.length) * 0.006;
-
-      h.root.position.x = h.basePos.x + tremorX;
-      h.root.position.y += (targetY - h.root.position.y) * 0.2;
-      h.root.position.z += (targetZ - h.root.position.z) * 0.15;
-      h.root.rotation.z = isWiggling ? Math.sin(t * 34) * 0.16 : tremor > 0 ? Math.sin(t * 38) * 0.025 * tremor : 0;
-
-      // Real quaternion skeletal bone curling: Fist (knuckles up, fingers curled tightly into palm) <-> Open Palm (palm-up, fingers relaxed!)
-      const targetFlip = st.open ? Math.PI : 0;
-      h.handPivot.rotation.z += (targetFlip - h.handPivot.rotation.z) * 0.16;
-
-      const targetCurl = st.open ? 0.06 : 1.0;
-      h.curlFactor += (targetCurl - h.curlFactor) * 0.18;
-      // In WebXR bone-local space, Z-axis flexes fingers inward toward the palm!
-      const flexAxis = new THREE.Vector3(0, 0, 1);
-      const qDelta = new THREE.Quaternion();
-      const sign = h.isLeftMesh ? 1 : -1;
-      h.bones.forEach((b) => {
-        qDelta.setFromAxisAngle(flexAxis, sign * h.curlFactor * b.weight);
-        b.bone.quaternion.copy(b.baseQuat).multiply(qDelta);
-      });
-      h.thumbBones.forEach((tb) => {
-        const ang = sign * h.curlFactor * (tb.isMeta ? 0.45 : 0.85);
-        qDelta.setFromAxisAngle(flexAxis, ang);
-        tb.bone.quaternion.copy(tb.baseQuat).multiply(qDelta);
-      });
-
-      // Gleaming 3D golden Gol coin
-      h.coin.visible = !!st.hasGol && (st.open || (!h.isOpponent && isSelected));
-      if (h.coin.visible) {
-        h.coin.rotation.y = t * 2.8;
-        h.coin.position.y = 0.25 + Math.sin(t * 4) * 0.018;
+      if (bones.Head) {
+        bones.Head.rotation.y += (headYaw - bones.Head.rotation.y) * 0.08;
+        bones.Head.rotation.x += (headPitch - bones.Head.rotation.x) * 0.08;
+        bones.Head.rotation.z = Math.sin(t * 0.9) * 0.03;
       }
 
-      const targetOpacity = isSelected ? 0.85 : isHovered ? 0.45 : 0.0;
-      h.ringMat.opacity += (targetOpacity - h.ringMat.opacity) * 0.18;
+      // Pose Character's OWN REAL ARMS reaching forward onto the walnut table!
+      // Note: screen-left ('opp_left') is the character's RIGHT arm; screen-right ('opp_right') is the character's LEFT arm!
+      const stScreenL = this.handStates.opp_left;
+      const stScreenR = this.handStates.opp_right;
+      const wiggleR = now < (stScreenL.wiggleUntil || 0) ? Math.sin(t * 34) * 0.12 : 0;
+      const wiggleL = now < (stScreenR.wiggleUntil || 0) ? Math.sin(t * 34) * 0.12 : 0;
+      const tremR = (stScreenL.tremor || 0) * Math.sin(t * 42) * 0.025;
+      const tremL = (stScreenR.tremor || 0) * Math.sin(t * 44) * 0.025;
+      const slam = isSlamming ? 0.08 : 0;
+
+      // Character's RIGHT arm (appears on screen-left = 'opp_left') — negative X brings arm FORWARD onto table!
+      if (bones.RightArm) {
+        bones.RightArm.rotation.set(-c.armForward + slam, c.handSpread, c.armDown + wiggleR + tremR);
+      }
+      if (bones.RightForeArm) {
+        bones.RightForeArm.rotation.set(-c.forearmBend, 0, c.forearmIn);
+      }
+      if (bones.RightHand) {
+        const flip = stScreenL.open ? 1.55 : -0.15;
+        bones.RightHand.rotation.y += (flip - bones.RightHand.rotation.y) * 0.16;
+      }
+
+      // Character's LEFT arm (appears on screen-right = 'opp_right')
+      if (bones.LeftArm) {
+        bones.LeftArm.rotation.set(-c.armForward + slam, -c.handSpread, -c.armDown + wiggleL + tremL);
+      }
+      if (bones.LeftForeArm) {
+        bones.LeftForeArm.rotation.set(-c.forearmBend, 0, -c.forearmIn);
+      }
+      if (bones.LeftHand) {
+        const flip = stScreenR.open ? -1.55 : 0.15;
+        bones.LeftHand.rotation.y += (flip - bones.LeftHand.rotation.y) * 0.16;
+      }
+
+      // Curl all 30 REAL FINGER BONES into fists when closed, uncurl when open!
+      const tCurlL = stScreenL.open ? 0.08 : 1.0; // character's right fingers
+      const tCurlR = stScreenR.open ? 0.08 : 1.0; // character's left fingers
+      this.curlSmooth.opp_left += (tCurlL - this.curlSmooth.opp_left) * 0.18;
+      this.curlSmooth.opp_right += (tCurlR - this.curlSmooth.opp_right) * 0.18;
+
+      const zAxis = new THREE.Vector3(0, 0, 1);
+      const qTmp = new THREE.Quaternion();
+      rightFingers.forEach((f) => {
+        const ang = -this.curlSmooth.opp_left * (f.isThumb ? 0.65 : 1.15);
+        qTmp.setFromAxisAngle(zAxis, ang);
+        f.bone.quaternion.copy(f.baseQuat).multiply(qTmp);
+      });
+      leftFingers.forEach((f) => {
+        const ang = this.curlSmooth.opp_right * (f.isThumb ? 0.65 : 1.15);
+        qTmp.setFromAxisAngle(zAxis, ang);
+        f.bone.quaternion.copy(f.baseQuat).multiply(qTmp);
+      });
+
+      // Lock clickable hit spheres, golden rings, and spinning Gol coin directly to the REAL 3D hand bone world positions!
+      const bindVisualToBone = (key, bone) => {
+        const vis = this.oppHandVisuals[key];
+        const st = this.handStates[key];
+        if (!vis || !bone) return;
+        bone.getWorldPosition(this.worldPosTmp);
+        vis.hitMesh.position.copy(this.worldPosTmp);
+        vis.ring.position.set(this.worldPosTmp.x, 0.098, this.worldPosTmp.z);
+        const isSel = this.selectedHandKey === key;
+        const isHov = this.hoveredHand === key;
+        const targetOp = isSel ? 0.88 : isHov ? 0.45 : 0.0;
+        vis.ringMat.opacity += (targetOp - vis.ringMat.opacity) * 0.18;
+
+        vis.coin.visible = !!st.hasGol && st.open;
+        if (vis.coin.visible) {
+          vis.coin.position.set(this.worldPosTmp.x, this.worldPosTmp.y + 0.16 + Math.sin(t * 4) * 0.018, this.worldPosTmp.z);
+          vis.coin.rotation.y = t * 2.8;
+        }
+      };
+      bindVisualToBone('opp_left', bones.RightHand);
+      bindVisualToBone('opp_right', bones.LeftHand);
+    }
+
+    // Update player's own clean hiding tokens (visible ONLY when player is hiding/holding!)
+    Object.entries(this.meHands).forEach(([key, h]) => {
+      const st = this.handStates[key];
+      const showMe = this.interactiveOwner === 'me' || st.hasGol;
+      h.root.visible = showMe;
+      if (!showMe) return;
+      const isSel = this.selectedHandKey === key;
+      const isHov = this.hoveredHand === key;
+      const isWig = now < (st.wiggleUntil || 0);
+      h.root.position.y = h.basePos.y + (isSel ? 0.06 : isHov ? 0.03 : 0);
+      h.root.rotation.z = isWig ? Math.sin(t * 34) * 0.16 : 0;
+      h.lid.visible = !st.open;
+      h.coin.visible = !!st.hasGol && (st.open || isSel);
+      if (h.coin.visible) h.coin.rotation.y = t * 2.8;
+      h.ringMat.opacity += ((isSel ? 0.88 : isHov ? 0.45 : 0.0) - h.ringMat.opacity) * 0.18;
     });
+
+    // Smooth camera glide + damped impact shake
+    if (!this.freeOrbit) {
+      this.camera.position.lerp(this.camTargetPos, 0.075);
+      this.camLookAt.lerp(this.camTargetLook, 0.085);
+      if (this.shakeIntensity > 0.001) {
+        this.camera.position.x += (Math.random() - 0.5) * this.shakeIntensity;
+        this.camera.position.y += (Math.random() - 0.5) * this.shakeIntensity;
+        this.shakeIntensity *= 0.84;
+      } else {
+        this.shakeIntensity = 0;
+      }
+      this.camera.lookAt(this.camLookAt);
+    }
 
     this.renderer.render(this.scene, this.camera);
   }

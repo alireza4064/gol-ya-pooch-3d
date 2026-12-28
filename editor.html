@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ویرایشگر کاراکتر ۳بعدی — گل یا پوچ</title>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700;900&display=swap" rel="stylesheet" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0c0805; color: #f8ecd8; font-family: 'Vazirmatn', sans-serif; overflow: hidden; }
+    #studio-canvas { position: fixed; inset: 0; width: 100vw; height: 100dvh; display: block; }
+    .panel {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      bottom: 14px;
+      width: min(330px, 90vw);
+      background: rgba(18, 12, 8, 0.9);
+      border: 1.5px solid rgba(242, 191, 108, 0.42);
+      border-radius: 18px;
+      padding: 16px;
+      overflow-y: auto;
+      backdrop-filter: blur(10px);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      z-index: 10;
+    }
+    h1 { font-size: 1.15rem; font-weight: 900; color: #ffebc7; }
+    .hint { font-size: 0.74rem; color: #cbb89d; line-height: 1.5; }
+    .group {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(242, 191, 108, 0.2);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .group-title { font-size: 0.8rem; font-weight: 900; color: #f4be63; }
+    label.row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.76rem; }
+    input[type="range"] { width: 145px; accent-color: #e4a03d; }
+    input[type="checkbox"] { width: 16px; height: 16px; accent-color: #e4a03d; }
+    .btn {
+      font-family: 'Vazirmatn', sans-serif;
+      font-size: 0.85rem;
+      font-weight: 800;
+      padding: 9px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(242, 191, 108, 0.5);
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffebc7;
+      cursor: pointer;
+      text-align: center;
+      text-decoration: none;
+    }
+    .btn.gold { background: linear-gradient(180deg, #e09c3b, #9b5c15); border-color: #ffd88a; color: #fff8eb; }
+    .btn-row { display: flex; gap: 8px; }
+    .btn-row .btn { flex: 1; }
+    .toast {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(25, 17, 11, 0.95);
+      border: 1.5px solid #f4be63;
+      color: #fff2d6;
+      padding: 8px 20px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 800;
+      z-index: 20;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="studio-canvas"></canvas>
+  <div id="toast" class="toast">ذخیره شد!</div>
+
+  <aside class="panel">
+    <h1>استودیو ویرایش کاراکتر ۳بعدی</h1>
+    <p class="hint">با ماوس روی صفحه بچرخون و زوم کن (Orbit). هر تغییری بدی و ذخیره کنی، مستقیم توی بازی اصلی اعمال می‌شه!</p>
+
+    <div class="group">
+      <div class="group-title">تست زنده دست‌ها و مشت (استخوان‌های واقعی)</div>
+      <div class="btn-row">
+        <button id="btn-toggle-l" class="btn">باز/بسته دست چپ</button>
+        <button id="btn-toggle-r" class="btn">باز/بسته دست راست</button>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="group-title">جایگاه و حالت نشستن کاراکتر</div>
+      <label class="row"><span>ارتفاع صندلی (Y)</span><input id="s-seatY" type="range" min="-2.2" max="-0.5" step="0.02" /></label>
+      <label class="row"><span>فاصله از میز (Z)</span><input id="s-seatZ" type="range" min="-2.5" max="-0.9" step="0.02" /></label>
+      <label class="row"><span>سایز کاراکتر</span><input id="s-scale" type="range" min="1.0" max="2.2" step="0.02" /></label>
+      <label class="row"><span>خم شدن بالاتنه</span><input id="s-spineLean" type="range" min="-0.2" max="0.7" step="0.02" /></label>
+      <label class="row"><span>زاویه سر</span><input id="s-headPitch" type="range" min="-0.4" max="0.6" step="0.02" /></label>
+    </div>
+
+    <div class="group">
+      <div class="group-title">زاویه بازوها و دست‌ها روی میز</div>
+      <label class="row"><span>پایین آوردن بازو</span><input id="s-armDown" type="range" min="0.1" max="1.4" step="0.02" /></label>
+      <label class="row"><span>جلو آوردن بازو</span><input id="s-armForward" type="range" min="-0.4" max="1.4" step="0.02" /></label>
+      <label class="row"><span>خم ساعد (آرنج)</span><input id="s-forearmBend" type="range" min="0.0" max="1.8" step="0.02" /></label>
+      <label class="row"><span>جمع شدن ساعد به داخل</span><input id="s-forearmIn" type="range" min="-0.6" max="0.9" step="0.02" /></label>
+      <label class="row"><span>فاصله دست‌ها</span><input id="s-handSpread" type="range" min="-0.4" max="0.6" step="0.02" /></label>
+    </div>
+
+    <div class="group">
+      <div class="group-title">اکسسوری ایرانی و رنگ</div>
+      <label class="row"><span>عینک گرد برنجی</span><input id="c-glasses" type="checkbox" /></label>
+      <label class="row"><span>کلاه بافتنی سنتی</span><input id="c-beanie" type="checkbox" /></label>
+      <label class="row"><span>سبیل ایرانی</span><input id="c-mustache" type="checkbox" /></label>
+      <label class="row"><span>رنگ و گرمای کاراکتر</span><input id="c-tint" type="color" value="#ffffff" /></label>
+    </div>
+
+    <div class="group">
+      <div class="group-title">ورود مدل .glb دلخواه (Mixamo / Blender)</div>
+      <input id="file-glb" type="file" accept=".glb,.gltf" style="font-size:0.75rem;color:#cbb89d;" />
+    </div>
+
+    <div class="btn-row">
+      <button id="btn-save" class="btn gold">ذخیره در بازی</button>
+      <button id="btn-reset" class="btn">بازنشانی</button>
+    </div>
+    <a href="./index.html" class="btn">بازگشت به بازی اصلی →</a>
+  </aside>
+
+  <script type="module">
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GolYaPoochScene3D, CHAR_CONFIG_KEY, DEFAULT_CHAR_CONFIG, loadCharConfig } from './scene3d.js';
+
+    const cfg = loadCharConfig();
+    const scene = new GolYaPoochScene3D(document.getElementById('studio-canvas'), null, cfg);
+    scene.freeOrbit = true;
+    scene.camera.position.set(0.3, 1.85, 3.1);
+
+    const controls = new OrbitControls(scene.camera, scene.renderer.domElement);
+    controls.target.set(0, 0.72, -0.85);
+    controls.enableDamping = true;
+    (function loop() { requestAnimationFrame(loop); controls.update(); })();
+
+    let leftOpen = false;
+    let rightOpen = false;
+    const syncFists = () => {
+      scene.updateHands({
+        opp_left: { open: leftOpen, hasGol: true },
+        opp_right: { open: rightOpen, hasGol: false },
+      }, 'opp');
+    };
+    syncFists();
+
+    document.getElementById('btn-toggle-l').onclick = () => { leftOpen = !leftOpen; syncFists(); };
+    document.getElementById('btn-toggle-r').onclick = () => { rightOpen = !rightOpen; syncFists(); };
+
+    const sliders = ['seatY', 'seatZ', 'scale', 'spineLean', 'headPitch', 'armDown', 'armForward', 'forearmBend', 'forearmIn', 'handSpread'];
+    const syncInputs = () => {
+      sliders.forEach((k) => { document.getElementById(`s-${k}`).value = cfg[k]; });
+      document.getElementById('c-glasses').checked = !!cfg.showGlasses;
+      document.getElementById('c-beanie').checked = !!cfg.showBeanie;
+      document.getElementById('c-mustache').checked = !!cfg.showMustache;
+      document.getElementById('c-tint').value = cfg.tintColor || '#ffffff';
+    };
+    syncInputs();
+
+    sliders.forEach((k) => {
+      document.getElementById(`s-${k}`).oninput = (e) => {
+        cfg[k] = parseFloat(e.target.value);
+        scene.applyCharConfig(cfg);
+      };
+    });
+    document.getElementById('c-glasses').onchange = (e) => { cfg.showGlasses = e.target.checked; scene.applyCharConfig(cfg); };
+    document.getElementById('c-beanie').onchange = (e) => { cfg.showBeanie = e.target.checked; scene.applyCharConfig(cfg); };
+    document.getElementById('c-mustache').onchange = (e) => { cfg.showMustache = e.target.checked; scene.applyCharConfig(cfg); };
+    document.getElementById('c-tint').oninput = (e) => { cfg.tintColor = e.target.value; scene.applyCharConfig(cfg); };
+
+    document.getElementById('file-glb').onchange = (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const url = URL.createObjectURL(f);
+      scene.loadHumanoidGlb(url);
+    };
+
+    const flash = (msg) => {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.display = 'block';
+      setTimeout(() => { t.style.display = 'none'; }, 1800);
+    };
+    document.getElementById('btn-save').onclick = () => {
+      localStorage.setItem(CHAR_CONFIG_KEY, JSON.stringify(cfg));
+      flash('تنظیمات کاراکتر ۳بعدی در بازی ذخیره شد!');
+    };
+    document.getElementById('btn-reset').onclick = () => {
+      Object.assign(cfg, DEFAULT_CHAR_CONFIG);
+      localStorage.removeItem(CHAR_CONFIG_KEY);
+      syncInputs();
+      scene.applyCharConfig(cfg);
+      flash('تنظیمات به حالت پیش‌فرض برگشت.');
+    };
+  </script>
+</body>
+</html>
