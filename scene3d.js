@@ -355,6 +355,18 @@ export class GolYaPoochScene3D {
 
     this.gltfLoader.load(url, (gltf) => {
       const model = gltf.scene;
+
+      // Auto-normalize ANY uploaded .glb (Mixamo, TRELLIS, AccuRIG, Blender) to exact 1.75m human height with feet at y = 0!
+      const rawBox = new THREE.Box3().setFromObject(model);
+      const rawSize = rawBox.getSize(new THREE.Vector3());
+      const normScale = rawSize.y > 0.001 ? 1.75 / rawSize.y : 1.0;
+      const wrapper = new THREE.Group();
+      model.scale.multiplyScalar(normScale);
+      rawBox.setFromObject(model);
+      const normCenter = rawBox.getCenter(new THREE.Vector3());
+      model.position.set(-normCenter.x, -rawBox.min.y, -normCenter.z);
+      wrapper.add(model);
+
       const bones = {};
       const baseQuats = {};
       const leftFingers = [];
@@ -370,7 +382,6 @@ export class GolYaPoochScene3D {
         if (n.isBone) {
           const clean = n.name.replace(/^mixamorig:?/i, '');
           bones[clean] = n;
-          // Save the exact original Mixamo rest-pose quaternion so every slider applies a clean relative delta!
           baseQuats[clean] = n.quaternion.clone();
           if (/^LeftHand(Index|Middle|Ring|Pinky|Thumb)[123]$/i.test(clean)) {
             leftFingers.push({ bone: n, isThumb: /Thumb/i.test(clean), baseQuat: n.quaternion.clone() });
@@ -535,9 +546,9 @@ export class GolYaPoochScene3D {
         }
       });
 
-      this.oppRoot.add(model);
+      this.oppRoot.add(wrapper);
       this.rig = {
-        model, bones, baseQuats, leftFingers, rightFingers, meshes,
+        model: wrapper, bones, baseQuats, leftFingers, rightFingers, meshes,
         hats, beards, glasses, hatMat, hairMat,
         customBrows, browL, browR, morphTargets,
         headYawCur: 0, headPitchCur: 0, handFlipL: 0, handFlipR: 0,
