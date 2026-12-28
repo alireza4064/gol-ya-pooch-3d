@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>استودیو ساخت کاراکتر ۳بعدی — گل یا پوچ</title>
+  <title>استودیو حرفه‌ای کاراکتر ۳بعدی — گل یا پوچ</title>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700;900&display=swap" rel="stylesheet" />
   <script type="importmap">
     {
@@ -17,13 +17,22 @@
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { background: #0c0805; color: #f8ecd8; font-family: 'Vazirmatn', sans-serif; overflow: hidden; }
     #studio-canvas { position: fixed; inset: 0; width: 100vw; height: 100dvh; display: block; }
+    .cam-presets {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      display: flex;
+      gap: 6px;
+      z-index: 12;
+      flex-wrap: wrap;
+    }
     .panel {
       position: fixed;
       top: 12px;
       right: 12px;
       bottom: 12px;
-      width: min(360px, 92vw);
-      background: rgba(16, 11, 7, 0.92);
+      width: min(375px, 92vw);
+      background: rgba(16, 11, 7, 0.93);
       border: 1.5px solid rgba(242, 191, 108, 0.45);
       border-radius: 18px;
       padding: 14px;
@@ -34,25 +43,28 @@
       gap: 10px;
       z-index: 10;
     }
-    h1 { font-size: 1.08rem; font-weight: 900; color: #ffebc7; }
-    .hint { font-size: 0.72rem; color: #cbb89d; line-height: 1.5; }
-    .slot-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-    .slot-btn {
+    h1 { font-size: 1.04rem; font-weight: 900; color: #ffebc7; }
+    .hint { font-size: 0.7rem; color: #cbb89d; line-height: 1.5; }
+    .slot-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+    .tab-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .slot-btn, .tab-btn {
       font-family: 'Vazirmatn', sans-serif;
       font-size: 0.74rem;
       font-weight: 800;
-      padding: 6px 4px;
+      padding: 7px 4px;
       border-radius: 9px;
       border: 1px solid rgba(242, 191, 108, 0.35);
       background: rgba(255, 255, 255, 0.05);
       color: #d8c4a6;
       cursor: pointer;
     }
-    .slot-btn.active {
+    .slot-btn.active, .tab-btn.active {
       background: linear-gradient(180deg, #df9c3b, #9e5c14);
       border-color: #ffe09e;
       color: #fff8eb;
     }
+    .tab-pane { display: none; flex-direction: column; gap: 9px; }
+    .tab-pane.active { display: flex; }
     .group {
       background: rgba(255, 255, 255, 0.04);
       border: 1px solid rgba(242, 191, 108, 0.22);
@@ -62,28 +74,29 @@
       flex-direction: column;
       gap: 7px;
     }
-    .group-title { font-size: 0.78rem; font-weight: 900; color: #f4be63; }
-    label.row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.74rem; }
-    input[type="range"] { width: 145px; accent-color: #e4a03d; }
+    .group-title { font-size: 0.77rem; font-weight: 900; color: #f4be63; }
+    label.row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.73rem; }
+    input[type="range"] { width: 150px; accent-color: #e4a03d; }
+    input[type="checkbox"] { width: 16px; height: 16px; accent-color: #e4a03d; }
     input[type="text"], select {
       font-family: 'Vazirmatn', sans-serif;
-      font-size: 0.76rem;
+      font-size: 0.75rem;
       font-weight: 700;
       background: rgba(12, 8, 5, 0.9);
       color: #ffefd0;
       border: 1px solid rgba(242, 191, 108, 0.4);
       border-radius: 8px;
       padding: 5px 8px;
-      width: 165px;
+      width: 170px;
     }
     .btn {
       font-family: 'Vazirmatn', sans-serif;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       font-weight: 800;
-      padding: 8px 10px;
+      padding: 7px 10px;
       border-radius: 10px;
       border: 1px solid rgba(242, 191, 108, 0.48);
-      background: rgba(255, 255, 255, 0.08);
+      background: rgba(20, 14, 9, 0.85);
       color: #ffebc7;
       cursor: pointer;
       text-align: center;
@@ -93,17 +106,17 @@
     .btn.gold { background: linear-gradient(180deg, #e09c3b, #9b5c15); border-color: #ffd88a; color: #fff8eb; }
     .btn.teal { background: linear-gradient(180deg, #278868, #165440); border-color: #7ee8c4; color: #effff9; }
     .btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
-    .btn-row .btn { flex: 1; min-width: 90px; }
+    .btn-row .btn { flex: 1; min-width: 82px; }
     textarea.export-box {
       width: 100%;
-      height: 82px;
+      height: 88px;
       background: #0a0705;
       color: #9be8c8;
       border: 1px solid rgba(242, 191, 108, 0.35);
       border-radius: 8px;
       padding: 6px;
       font-family: monospace;
-      font-size: 0.68rem;
+      font-size: 0.67rem;
       direction: ltr;
       resize: vertical;
     }
@@ -128,11 +141,17 @@
   <canvas id="studio-canvas"></canvas>
   <div id="toast" class="toast">ذخیره شد!</div>
 
-  <aside class="panel">
-    <h1>استودیو ساخت کاراکتر ۳بعدی</h1>
-    <p class="hint">کاراکتر مورد نظرت رو انتخاب کن، ظاهر و ژستش رو بساز، توی بازی ذخیره کن و اگه خواستی خروجی JSON یا GLB بگیر و برام بفرست!</p>
+  <!-- Quick Camera View Presets -->
+  <div class="cam-presets">
+    <button class="btn" id="cam-table">نمای میز کامل</button>
+    <button class="btn" id="cam-face">کلوزآپ صورت</button>
+    <button class="btn" id="cam-legs">نمای پاها و بدن</button>
+  </div>
 
-    <!-- Multi-Character Slot Selector -->
+  <aside class="panel">
+    <h1>استودیو حرفه‌ای کاراکتر ۳بعدی</h1>
+
+    <!-- Character Slots -->
     <div class="slot-bar" id="slot-bar">
       <button class="slot-btn active" data-slot="taghi">آقا تقی</button>
       <button class="slot-btn" data-slot="morteza">حاج مرتضی</button>
@@ -140,105 +159,169 @@
       <button class="slot-btn" data-slot="mahin">خاله مهین</button>
     </div>
 
-    <div class="group">
-      <div class="group-title">هویت کاراکتر (نمایش در بازی)</div>
-      <label class="row"><span>نام کاراکتر</span><input id="t-name" type="text" maxlength="20" /></label>
-      <label class="row"><span>لقب / ویژگی</span><input id="t-trait" type="text" maxlength="28" /></label>
-      <label class="row"><span>دیالوگ کل‌کل</span><input id="t-quip" type="text" maxlength="60" placeholder="مثلاً: به چشمام نگاه کن!" /></label>
+    <!-- 3 Studio Tabs -->
+    <div class="tab-bar" id="tab-bar">
+      <button class="tab-btn active" data-tab="face">صورت و ظاهر</button>
+      <button class="tab-btn" data-tab="body">کل بدن و پاها</button>
+      <button class="tab-btn" data-tab="export">نور و خروجی</button>
     </div>
 
-    <div class="group">
-      <div class="group-title">تست زنده دست‌ها و واکنش چهره</div>
-      <div class="btn-row">
-        <button id="btn-toggle-l" class="btn">مشت/باز چپ</button>
-        <button id="btn-toggle-r" class="btn">مشت/باز راست</button>
-        <button id="btn-wiggle" class="btn">لرزش بلوف</button>
+    <!-- ==================== TAB 1: FACE & APPEARANCE ==================== -->
+    <div id="pane-face" class="tab-pane active">
+      <div class="group">
+        <div class="group-title">هویت کاراکتر</div>
+        <label class="row"><span>نام کاراکتر</span><input id="t-name" type="text" maxlength="20" /></label>
+        <label class="row"><span>لقب / ویژگی</span><input id="t-trait" type="text" maxlength="28" /></label>
+        <label class="row"><span>دیالوگ کل‌کل</span><input id="t-quip" type="text" maxlength="60" /></label>
       </div>
-      <div class="btn-row">
-        <button class="btn mood-btn" data-mood="idle">عادی</button>
-        <button class="btn mood-btn" data-mood="nervous">مضطرب</button>
-        <button class="btn mood-btn" data-mood="win">خنده بُرد</button>
-        <button class="btn mood-btn" data-mood="lose">تعجب باخت</button>
+
+      <div class="group">
+        <div class="group-title">تغییرات ریز صورت و سر</div>
+        <label class="row"><span>سایز کلی سر</span><input id="s-headScale" type="range" min="0.7" max="1.5" step="0.02" /></label>
+        <label class="row"><span>پهنای صورت</span><input id="s-headWidth" type="range" min="0.75" max="1.35" step="0.02" /></label>
+        <label class="row"><span>کشیدگی صورت</span><input id="s-headHeight" type="range" min="0.75" max="1.35" step="0.02" /></label>
+        <label class="row"><span>ابروی ۳بعدی کاستوم</span><input id="c-showCustomBrows" type="checkbox" /></label>
+        <label class="row"><span>زاویه ابرو (اخم / تعجب)</span><input id="s-browAngle" type="range" min="-0.45" max="0.45" step="0.02" /></label>
+        <label class="row"><span>ارتفاع ابرو</span><input id="s-browHeight" type="range" min="-0.025" max="0.025" step="0.002" /></label>
+      </div>
+
+      <div class="group">
+        <div class="group-title">کلاه، سبیل، ریش و عینک ایرانی</div>
+        <label class="row">
+          <span>کلاه / روسری</span>
+          <select id="sel-hat">
+            <option value="none">بدون کلاه</option>
+            <option value="flatcap">کلاه کپی سنتی</option>
+            <option value="beanie">کلاه بافتنی</option>
+            <option value="scarf">روسری سنتی</option>
+            <option value="arakchin">عرقچین</option>
+            <option value="fedora">کلاه شاپو</option>
+          </select>
+        </label>
+        <label class="row"><span>رنگ کلاه / روسری</span><input id="c-hatColor" type="color" value="#b5956b" /></label>
+        <label class="row">
+          <span>سبیل و ریش</span>
+          <select id="sel-beard">
+            <option value="none">ندارد</option>
+            <option value="thin">سبیل باریک</option>
+            <option value="handlebar">سبیل پرپشت پهلوانی</option>
+            <option value="goatee">سبیل + ریش‌بزی</option>
+            <option value="fullbeard">ریش کامل</option>
+          </select>
+        </label>
+        <label class="row"><span>رنگ مو و سبیل</span><input id="c-hairColor" type="color" value="#d8d2c8" /></label>
+        <label class="row">
+          <span>عینک</span>
+          <select id="sel-glasses">
+            <option value="none">ندارد</option>
+            <option value="round">عینک گرد برنجی</option>
+            <option value="sunglasses">عینک آفتابی دودی</option>
+            <option value="square">عینک مربعی کلاسیک</option>
+          </select>
+        </label>
+      </div>
+
+      <!-- Auto-discovered Facial Blendshapes (ARKit / Blender / Ready Player Me .glb) -->
+      <div class="group">
+        <div class="group-title">عضلات ریز چهره (Blendshapes / Morphs)</div>
+        <div id="morphs-container" class="hint">مدل پایه فعلی Blendshape ندارد — هر مدل `.glb` با ریگ چهره (Blender / Ready Player Me / MakeHuman) آپلود کنی، تمام عضلات چشم، ابرو، لب و گونه خودکار اینجا ظاهر می‌شن!</div>
       </div>
     </div>
 
-    <div class="group">
-      <div class="group-title">کلاه، سبیل، ریش و عینک ایرانی</div>
-      <label class="row">
-        <span>کلاه / روسری</span>
-        <select id="sel-hat">
-          <option value="none">بدون کلاه</option>
-          <option value="flatcap">کلاه کپی سنتی</option>
-          <option value="beanie">کلاه بافتنی</option>
-          <option value="scarf">روسری سنتی</option>
-          <option value="arakchin">عرقچین</option>
-          <option value="fedora">کلاه شاپو</option>
-        </select>
-      </label>
-      <label class="row"><span>رنگ کلاه / روسری</span><input id="c-hatColor" type="color" value="#b5956b" /></label>
-      <label class="row">
-        <span>سبیل و ریش</span>
-        <select id="sel-beard">
-          <option value="none">ندارد</option>
-          <option value="thin">سبیل باریک</option>
-          <option value="handlebar">سبیل پرپشت پهلوانی</option>
-          <option value="goatee">سبیل + ریش‌بزی</option>
-          <option value="fullbeard">ریش کامل</option>
-        </select>
-      </label>
-      <label class="row"><span>رنگ سبیل و ریش</span><input id="c-hairColor" type="color" value="#d8d2c8" /></label>
-      <label class="row">
-        <span>عینک</span>
-        <select id="sel-glasses">
-          <option value="none">ندارد</option>
-          <option value="round">عینک گرد برنجی</option>
-          <option value="sunglasses">عینک آفتابی دودی</option>
-          <option value="square">عینک مربعی کلاسیک</option>
-        </select>
-      </label>
-      <label class="row"><span>رنگ پوست و لباس</span><input id="c-tintColor" type="color" value="#ffffff" /></label>
-      <label class="row"><span>مات/براقیت</span><input id="s-roughness" type="range" min="0.2" max="1.0" step="0.02" /></label>
-      <label class="row"><span>شدت نور لامپ</span><input id="s-lampIntensity" type="range" min="25" max="90" step="1" /></label>
-    </div>
-
-    <div class="group">
-      <div class="group-title">تناسبات بدن و نشستن پشت میز</div>
-      <label class="row"><span>سایز کلی</span><input id="s-scale" type="range" min="1.1" max="2.2" step="0.02" /></label>
-      <label class="row"><span>سایز سر</span><input id="s-headScale" type="range" min="0.75" max="1.45" step="0.02" /></label>
-      <label class="row"><span>پهنای شونه</span><input id="s-shoulderWidth" type="range" min="0.75" max="1.4" step="0.02" /></label>
-      <label class="row"><span>ارتفاع صندلی (Y)</span><input id="s-seatY" type="range" min="-2.2" max="-0.5" step="0.02" /></label>
-      <label class="row"><span>فاصله از میز (Z)</span><input id="s-seatZ" type="range" min="-2.4" max="-0.9" step="0.02" /></label>
-      <label class="row"><span>خم بالاتنه</span><input id="s-spineLean" type="range" min="-0.2" max="0.65" step="0.02" /></label>
-      <label class="row"><span>خم سر (بالا/پایین)</span><input id="s-headPitch" type="range" min="-0.4" max="0.6" step="0.02" /></label>
-      <label class="row"><span>چرخش سر (چپ/راست)</span><input id="s-headYawOffset" type="range" min="-0.6" max="0.6" step="0.02" /></label>
-    </div>
-
-    <div class="group">
-      <div class="group-title">زاویه بازوها و دست‌ها روی میز</div>
-      <label class="row"><span>پایین آوردن بازو</span><input id="s-armDown" type="range" min="0.1" max="1.4" step="0.02" /></label>
-      <label class="row"><span>جلو آوردن بازو</span><input id="s-armForward" type="range" min="-0.2" max="1.5" step="0.02" /></label>
-      <label class="row"><span>خم آرنج</span><input id="s-forearmBend" type="range" min="0.0" max="1.7" step="0.02" /></label>
-      <label class="row"><span>جمع شدن ساعد</span><input id="s-forearmIn" type="range" min="-0.6" max="0.9" step="0.02" /></label>
-      <label class="row"><span>فاصله دست‌ها</span><input id="s-handSpread" type="range" min="-0.4" max="0.6" step="0.02" /></label>
-    </div>
-
-    <div class="group">
-      <div class="group-title">ورود مدل پایه .GLB دلخواه (Mixamo / Blender)</div>
-      <input id="file-glb" type="file" accept=".glb,.gltf" style="font-size:0.74rem;color:#cbb89d;" />
-    </div>
-
-    <div class="group">
-      <div class="group-title">ذخیره و خروجی برای ارسال به من</div>
-      <div class="btn-row">
-        <button id="btn-save" class="btn gold">ذخیره در بازی</button>
-        <button id="btn-reset" class="btn">بازنشانی</button>
+    <!-- ==================== TAB 2: FULL BODY, LEGS & 52-BONE INSPECTOR ==================== -->
+    <div id="pane-body" class="tab-pane">
+      <div class="group">
+        <div class="group-title">تست زنده دست‌ها و واکنش</div>
+        <div class="btn-row">
+          <button id="btn-toggle-l" class="btn">مشت/باز چپ</button>
+          <button id="btn-toggle-r" class="btn">مشت/باز راست</button>
+          <button id="btn-wiggle" class="btn">لرزش بلوف</button>
+        </div>
+        <div class="btn-row">
+          <button class="btn mood-btn" data-mood="idle">عادی</button>
+          <button class="btn mood-btn" data-mood="nervous">مضطرب</button>
+          <button class="btn mood-btn" data-mood="win">خنده بُرد</button>
+          <button class="btn mood-btn" data-mood="lose">تعجب باخت</button>
+        </div>
       </div>
-      <div class="btn-row">
-        <button id="btn-copy-json" class="btn teal">کپی JSON برای ارسال</button>
-        <button id="btn-dl-json" class="btn">دانلود JSON</button>
+
+      <div class="group">
+        <div class="group-title">کنترل کامل پاها، زانوها و لگن</div>
+        <label class="row"><span>زاویه لگن (Hips)</span><input id="s-hipsTilt" type="range" min="-1.0" max="1.0" step="0.02" /></label>
+        <label class="row"><span>ران چپ (UpLeg L)</span><input id="s-upLegL" type="range" min="-1.6" max="1.6" step="0.02" /></label>
+        <label class="row"><span>ران راست (UpLeg R)</span><input id="s-upLegR" type="range" min="-1.6" max="1.6" step="0.02" /></label>
+        <label class="row"><span>زانو چپ (Knee L)</span><input id="s-kneeL" type="range" min="-1.8" max="1.8" step="0.02" /></label>
+        <label class="row"><span>زانو راست (Knee R)</span><input id="s-kneeR" type="range" min="-1.8" max="1.8" step="0.02" /></label>
+        <label class="row"><span>مچ پا چپ (Foot L)</span><input id="s-footL" type="range" min="-1.2" max="1.2" step="0.02" /></label>
+        <label class="row"><span>مچ پا راست (Foot R)</span><input id="s-footR" type="range" min="-1.2" max="1.2" step="0.02" /></label>
       </div>
-      <button id="btn-export-glb" class="btn">خروجی فایل ۳بعدی (.GLB)</button>
-      <textarea id="export-out" class="export-box" readonly placeholder="اینجا کد JSON آماده ارسال نمایش داده می‌شه..."></textarea>
+
+      <div class="group">
+        <div class="group-title">بالاتنه، جایگاه و سر</div>
+        <label class="row"><span>سایز کلی</span><input id="s-scale" type="range" min="1.0" max="2.2" step="0.02" /></label>
+        <label class="row"><span>پهنای شونه</span><input id="s-shoulderWidth" type="range" min="0.7" max="1.45" step="0.02" /></label>
+        <label class="row"><span>ارتفاع صندلی (Y)</span><input id="s-seatY" type="range" min="-2.3" max="-0.4" step="0.02" /></label>
+        <label class="row"><span>فاصله از میز (Z)</span><input id="s-seatZ" type="range" min="-2.5" max="-0.8" step="0.02" /></label>
+        <label class="row"><span>خم بالاتنه</span><input id="s-spineLean" type="range" min="-0.3" max="0.7" step="0.02" /></label>
+        <label class="row"><span>خم سر (بالا/پایین)</span><input id="s-headPitch" type="range" min="-0.5" max="0.6" step="0.02" /></label>
+        <label class="row"><span>چرخش سر (چپ/راست)</span><input id="s-headYawOffset" type="range" min="-0.7" max="0.7" step="0.02" /></label>
+      </div>
+
+      <div class="group">
+        <div class="group-title">بازوها، آرنج و مچ دست</div>
+        <label class="row"><span>پایین آوردن بازو</span><input id="s-armDown" type="range" min="-0.5" max="1.6" step="0.02" /></label>
+        <label class="row"><span>جلو آوردن بازو</span><input id="s-armForward" type="range" min="-0.8" max="1.6" step="0.02" /></label>
+        <label class="row"><span>خم آرنج</span><input id="s-forearmBend" type="range" min="-0.8" max="1.8" step="0.02" /></label>
+        <label class="row"><span>جمع شدن ساعد</span><input id="s-forearmIn" type="range" min="-0.9" max="0.9" step="0.02" /></label>
+        <label class="row"><span>فاصله دست‌ها</span><input id="s-handSpread" type="range" min="-0.5" max="0.7" step="0.02" /></label>
+        <label class="row"><span>چرخش مچ چپ</span><input id="s-wristL" type="range" min="-1.6" max="1.6" step="0.02" /></label>
+        <label class="row"><span>چرخش مچ راست</span><input id="s-wristR" type="range" min="-1.6" max="1.6" step="0.02" /></label>
+      </div>
+
+      <!-- Surgical 52-Bone Inspector -->
+      <div class="group">
+        <div class="group-title">کنترل مستقیم تک‌تک استخوان‌ها (۵۲ استخوان)</div>
+        <label class="row">
+          <span>انتخاب استخوان</span>
+          <select id="sel-bone"></select>
+        </label>
+        <label class="row"><span>چرخش X</span><input id="b-rx" type="range" min="-1.6" max="1.6" step="0.02" value="0" /></label>
+        <label class="row"><span>چرخش Y</span><input id="b-ry" type="range" min="-1.6" max="1.6" step="0.02" value="0" /></label>
+        <label class="row"><span>چرخش Z</span><input id="b-rz" type="range" min="-1.6" max="1.6" step="0.02" value="0" /></label>
+        <button id="btn-reset-bone" class="btn">صفر کردن این استخوان</button>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 3: LIGHTING, MODEL IMPORT & EXPORT ==================== -->
+    <div id="pane-export" class="tab-pane">
+      <div class="group">
+        <div class="group-title">نورپردازی سینمایی قهوه‌خونه</div>
+        <label class="row"><span>نور لامپ آویز</span><input id="s-lampIntensity" type="range" min="15" max="95" step="1" /></label>
+        <label class="row"><span>نور بازتابی میز</span><input id="s-bounceIntensity" type="range" min="0" max="35" step="1" /></label>
+        <label class="row"><span>نور کلیدی چهره</span><input id="s-faceKeyIntensity" type="range" min="0" max="50" step="1" /></label>
+        <label class="row"><span>رنگ و گرمای کاراکتر</span><input id="c-tintColor" type="color" value="#ffffff" /></label>
+        <label class="row"><span>مات / براقیت</span><input id="s-roughness" type="range" min="0.15" max="1.0" step="0.02" /></label>
+      </div>
+
+      <div class="group">
+        <div class="group-title">ورود مدل ۳بعدی پایه (.GLB از Blender / Mixamo / MakeHuman)</div>
+        <input id="file-glb" type="file" accept=".glb,.gltf" style="font-size:0.74rem;color:#cbb89d;" />
+        <p class="hint">برای رسیدن به چهره پیرمردهای دقیقاً مثل ویدیوی لینکدین، هر مدل `.glb` اسکلت‌دار با Blendshape چهره اینجا آپلود کنی، تمام استخوان‌ها و عضلات صورتش خودکار باز می‌شن!</p>
+      </div>
+
+      <div class="group">
+        <div class="group-title">ذخیره و خروجی برای ارسال به من</div>
+        <div class="btn-row">
+          <button id="btn-save" class="btn gold">ذخیره در بازی</button>
+          <button id="btn-reset" class="btn">بازنشانی</button>
+        </div>
+        <div class="btn-row">
+          <button id="btn-copy-json" class="btn teal">کپی JSON برای ارسال</button>
+          <button id="btn-dl-json" class="btn">دانلود JSON</button>
+        </div>
+        <button id="btn-export-glb" class="btn">خروجی فایل ۳بعدی (.GLB)</button>
+        <textarea id="export-out" class="export-box" readonly></textarea>
+      </div>
     </div>
 
     <a href="./index.html" class="btn">بازگشت به بازی اصلی →</a>
@@ -264,6 +347,8 @@
     const roster = loadRosterConfig();
     let activeSlot = 'taghi';
     let cfg = { ...DEFAULT_CHAR_CONFIG, ...SLOT_DEFAULTS[activeSlot], ...(roster[activeSlot] || {}) };
+    cfg.boneOverrides = { ...(cfg.boneOverrides || {}) };
+    cfg.morphValues = { ...(cfg.morphValues || {}) };
 
     const scene = new GolYaPoochScene3D(document.getElementById('studio-canvas'), null, cfg);
     scene.freeOrbit = true;
@@ -274,21 +359,88 @@
     controls.enableDamping = true;
     (function loop() { requestAnimationFrame(loop); controls.update(); })();
 
+    // Camera Presets
+    document.getElementById('cam-table').onclick = () => { scene.camera.position.set(0.32, 1.82, 3.05); controls.target.set(0, 0.72, -0.85); };
+    document.getElementById('cam-face').onclick  = () => { scene.camera.position.set(0.12, 1.48, 0.15); controls.target.set(0, 1.25, -1.42); };
+    document.getElementById('cam-legs').onclick  = () => { scene.camera.position.set(1.95, 0.95, -0.15); controls.target.set(0, 0.25, -1.45); };
+
+    // Tabs
+    document.getElementById('tab-bar').querySelectorAll('.tab-btn').forEach((b) => {
+      b.onclick = () => {
+        document.querySelectorAll('.tab-btn').forEach((x) => x.classList.remove('active'));
+        document.querySelectorAll('.tab-pane').forEach((x) => x.classList.remove('active'));
+        b.classList.add('active');
+        document.getElementById(`pane-${b.dataset.tab}`).classList.add('active');
+      };
+    });
+
+    // Populate 52-Bone Inspector & Auto-Discovered Facial Morph Targets when rig finishes loading!
+    const populateRigInspectors = (rig) => {
+      const selBone = document.getElementById('sel-bone');
+      const boneNames = Object.keys(rig.bones).sort();
+      selBone.innerHTML = boneNames.map((n) => `<option value="${n}">${n}</option>`).join('');
+      syncBoneSliders();
+
+      const mWrap = document.getElementById('morphs-container');
+      const mNames = Object.keys(rig.morphTargets || {});
+      if (mNames.length) {
+        mWrap.innerHTML = mNames.map((m) => `
+          <label class="row">
+            <span>${m}</span>
+            <input type="range" class="morph-slider" data-morph="${m}" min="0" max="1" step="0.02" value="${cfg.morphValues[m] || 0}" />
+          </label>
+        `).join('');
+        mWrap.querySelectorAll('.morph-slider').forEach((sl) => {
+          sl.oninput = (e) => {
+            cfg.morphValues[sl.dataset.morph] = parseFloat(e.target.value);
+            scene.applyCharConfig(cfg);
+            updateExportBox();
+          };
+        });
+      }
+    };
+    scene.onRigReady = populateRigInspectors;
+
+    const syncBoneSliders = () => {
+      const bn = document.getElementById('sel-bone').value;
+      const ov = (cfg.boneOverrides && cfg.boneOverrides[bn]) || { rx: 0, ry: 0, rz: 0 };
+      document.getElementById('b-rx').value = ov.rx || 0;
+      document.getElementById('b-ry').value = ov.ry || 0;
+      document.getElementById('b-rz').value = ov.rz || 0;
+    };
+    document.getElementById('sel-bone').onchange = syncBoneSliders;
+    ['rx', 'ry', 'rz'].forEach((axis) => {
+      document.getElementById(`b-${axis}`).oninput = (e) => {
+        const bn = document.getElementById('sel-bone').value;
+        if (!bn) return;
+        if (!cfg.boneOverrides[bn]) cfg.boneOverrides[bn] = { rx: 0, ry: 0, rz: 0 };
+        cfg.boneOverrides[bn][axis] = parseFloat(e.target.value);
+        scene.applyCharConfig(cfg);
+        updateExportBox();
+      };
+    });
+    document.getElementById('btn-reset-bone').onclick = () => {
+      const bn = document.getElementById('sel-bone').value;
+      if (bn && cfg.boneOverrides[bn]) delete cfg.boneOverrides[bn];
+      syncBoneSliders();
+      scene.applyCharConfig(cfg);
+      updateExportBox();
+    };
+
     let leftOpen = false;
     let rightOpen = false;
     const syncFists = () => {
-      scene.updateHands({
-        opp_left: { open: leftOpen, hasGol: true },
-        opp_right: { open: rightOpen, hasGol: false },
-      }, 'opp');
+      scene.updateHands({ opp_left: { open: leftOpen, hasGol: true }, opp_right: { open: rightOpen, hasGol: false } }, 'opp');
     };
     syncFists();
 
     const sliders = [
-      'scale', 'headScale', 'shoulderWidth', 'seatY', 'seatZ',
-      'spineLean', 'headPitch', 'headYawOffset',
-      'armDown', 'armForward', 'forearmBend', 'forearmIn', 'handSpread',
-      'roughness', 'lampIntensity',
+      'scale', 'headScale', 'headWidth', 'headHeight', 'shoulderWidth',
+      'seatY', 'seatZ', 'spineLean', 'hipsTilt',
+      'upLegL', 'upLegR', 'kneeL', 'kneeR', 'footL', 'footR',
+      'headPitch', 'headYawOffset', 'browAngle', 'browHeight',
+      'armDown', 'armForward', 'forearmBend', 'forearmIn', 'handSpread', 'wristL', 'wristR',
+      'roughness', 'lampIntensity', 'bounceIntensity', 'faceKeyIntensity',
     ];
 
     const flash = (msg) => {
@@ -313,13 +465,18 @@
       document.getElementById('c-hairColor').value = cfg.hairColor || '#d8d2c8';
       document.getElementById('sel-glasses').value = cfg.glassesStyle || 'none';
       document.getElementById('c-tintColor').value = cfg.tintColor || '#ffffff';
-      sliders.forEach((k) => { document.getElementById(`s-${k}`).value = cfg[k]; });
+      document.getElementById('c-showCustomBrows').checked = !!cfg.showCustomBrows;
+      sliders.forEach((k) => {
+        const el = document.getElementById(`s-${k}`);
+        if (el) el.value = cfg[k];
+      });
+      syncBoneSliders();
       scene.applyCharConfig(cfg);
       updateExportBox();
     };
     syncInputs();
 
-    // Switch character slots
+    // Character slot switcher
     document.getElementById('slot-bar').querySelectorAll('.slot-btn').forEach((btn) => {
       btn.onclick = () => {
         roster[activeSlot] = { ...cfg };
@@ -327,19 +484,17 @@
         document.querySelectorAll('.slot-btn').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         cfg = { ...DEFAULT_CHAR_CONFIG, ...SLOT_DEFAULTS[activeSlot], ...(roster[activeSlot] || {}) };
+        cfg.boneOverrides = { ...(cfg.boneOverrides || {}) };
+        cfg.morphValues = { ...(cfg.morphValues || {}) };
         syncInputs();
       };
     });
 
-    // Live tests
     document.getElementById('btn-toggle-l').onclick = () => { leftOpen = !leftOpen; syncFists(); };
     document.getElementById('btn-toggle-r').onclick = () => { rightOpen = !rightOpen; syncFists(); };
     document.getElementById('btn-wiggle').onclick = () => { scene.triggerWiggle('opp_left'); scene.triggerWiggle('opp_right'); };
-    document.querySelectorAll('.mood-btn').forEach((b) => {
-      b.onclick = () => scene.setOpponentMood(b.dataset.mood);
-    });
+    document.querySelectorAll('.mood-btn').forEach((b) => { b.onclick = () => scene.setOpponentMood(b.dataset.mood); });
 
-    // Live field bindings
     ['name', 'trait', 'quip'].forEach((k) => {
       document.getElementById(`t-${k}`).oninput = (e) => { cfg[k] = e.target.value; updateExportBox(); };
     });
@@ -349,55 +504,51 @@
     document.getElementById('c-hairColor').oninput = (e) => { cfg.hairColor = e.target.value; scene.applyCharConfig(cfg); updateExportBox(); };
     document.getElementById('sel-glasses').onchange = (e) => { cfg.glassesStyle = e.target.value; scene.applyCharConfig(cfg); updateExportBox(); };
     document.getElementById('c-tintColor').oninput = (e) => { cfg.tintColor = e.target.value; scene.applyCharConfig(cfg); updateExportBox(); };
+    document.getElementById('c-showCustomBrows').onchange = (e) => { cfg.showCustomBrows = e.target.checked; scene.applyCharConfig(cfg); updateExportBox(); };
     sliders.forEach((k) => {
-      document.getElementById(`s-${k}`).oninput = (e) => {
+      const el = document.getElementById(`s-${k}`);
+      if (!el) return;
+      el.oninput = (e) => {
         cfg[k] = parseFloat(e.target.value);
         scene.applyCharConfig(cfg);
         updateExportBox();
       };
     });
 
-    // Custom GLB import
     document.getElementById('file-glb').onchange = (e) => {
       const f = e.target.files?.[0];
       if (!f) return;
       scene.loadHumanoidGlb(URL.createObjectURL(f));
-      flash('مدل .GLB جدید بارگذاری شد!');
+      flash('مدل .GLB جدید بارگذاری شد — استخوان‌ها و Blendshapeها شناسایی شدن!');
     };
 
-    // Save / Reset / Export JSON / Export GLB
     document.getElementById('btn-save').onclick = () => {
       roster[activeSlot] = { ...cfg };
       saveRosterConfig(roster);
       updateExportBox();
       flash(`کاراکتر «${cfg.name || activeSlot}» توی بازی ذخیره شد!`);
     };
-
     document.getElementById('btn-reset').onclick = () => {
       delete roster[activeSlot];
       saveRosterConfig(roster);
-      cfg = { ...DEFAULT_CHAR_CONFIG, ...SLOT_DEFAULTS[activeSlot] };
+      cfg = { ...DEFAULT_CHAR_CONFIG, ...SLOT_DEFAULTS[activeSlot], boneOverrides: {}, morphValues: {} };
       syncInputs();
       flash('به حالت پیش‌فرض برگشت.');
     };
-
     document.getElementById('btn-copy-json').onclick = () => {
       updateExportBox();
-      const txt = document.getElementById('export-out').value;
-      navigator.clipboard?.writeText(txt).catch(() => {});
-      flash('کد JSON کپی شد! می‌تونی همین‌جا برام بفرستی.');
+      navigator.clipboard?.writeText(document.getElementById('export-out').value).catch(() => {});
+      flash('کد JSON کپی شد! همین‌جا برام پیست کن.');
     };
-
     document.getElementById('btn-dl-json').onclick = () => {
       updateExportBox();
       const blob = new Blob([document.getElementById('export-out').value], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `gol-ya-pooch-3d-roster.json`;
+      a.download = 'gol-ya-pooch-3d-roster.json';
       a.click();
       flash('فایل JSON دانلود شد!');
     };
-
     document.getElementById('btn-export-glb').onclick = () => {
       if (!scene.oppRoot) return;
       flash('در حال ساخت فایل .GLB...');
@@ -412,10 +563,7 @@
           a.click();
           flash(`فایل char-${activeSlot}-custom.glb دانلود شد!`);
         },
-        (err) => {
-          console.error(err);
-          flash('خطا در خروجی GLB — از خروجی JSON استفاده کن!');
-        },
+        () => flash('خطا در خروجی GLB — از خروجی JSON استفاده کن!'),
         { binary: true }
       );
     };

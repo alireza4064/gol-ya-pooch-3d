@@ -13,23 +13,41 @@ export const DEFAULT_CHAR_CONFIG = {
   seatZ: -1.52,
   scale: 1.58,
   headScale: 1.0,
+  headWidth: 1.0,
+  headHeight: 1.0,
   shoulderWidth: 1.0,
   spineLean: 0.14,
+  hipsTilt: 0.0,
+  upLegL: 0.15,
+  upLegR: 0.15,
+  kneeL: 0.25,
+  kneeR: 0.25,
+  footL: 0.0,
+  footR: 0.0,
   armDown: 0.86,
   armForward: 0.92,
   forearmBend: 0.55,
   forearmIn: 0.28,
   handSpread: 0.18,
+  wristL: 0.0,
+  wristR: 0.0,
   headPitch: 0.16,
   headYawOffset: 0.0,
   tintColor: '#ffffff',
   roughness: 0.65,
   lampIntensity: 54,
-  hatStyle: 'none',       // 'none' | 'beanie' | 'flatcap' | 'scarf' | 'arakchin' | 'fedora'
+  bounceIntensity: 13,
+  faceKeyIntensity: 24,
+  hatStyle: 'none',
   hatColor: '#b5956b',
-  beardStyle: 'none',     // 'none' | 'thin' | 'handlebar' | 'goatee' | 'fullbeard'
+  beardStyle: 'none',
   hairColor: '#d8d2c8',
-  glassesStyle: 'none',   // 'none' | 'round' | 'sunglasses' | 'square'
+  glassesStyle: 'none',
+  browAngle: 0.0,
+  browHeight: 0.0,
+  showCustomBrows: false,
+  boneOverrides: {},      // { [boneName]: { rx, ry, rz } } for surgical control over ANY of the 52 bones!
+  morphValues: {},        // { [morphName]: 0..1 } auto-discovered facial blendshapes on any .glb!
 };
 
 export function loadRosterConfig() {
@@ -492,9 +510,36 @@ export class GolYaPoochScene3D {
 
       Object.values(glasses).forEach((g) => accGroup.add(g));
 
+      // --- EXPRESSIVE 3D EYEBROWS (for fine facial expression sculpting!) ---
+      const customBrows = new THREE.Group();
+      const browL = new THREE.Mesh(new THREE.CapsuleGeometry(0.008, 0.036, 6, 10), hairMat);
+      browL.rotation.z = Math.PI / 2;
+      browL.position.set(-0.04, 0.132, 0.118);
+      const browR = new THREE.Mesh(new THREE.CapsuleGeometry(0.008, 0.036, 6, 10), hairMat);
+      browR.rotation.z = Math.PI / 2;
+      browR.position.set(0.04, 0.132, 0.118);
+      customBrows.add(browL, browR);
+      accGroup.add(customBrows);
+
+      // Auto-discover ALL facial / body Morph Targets (Blendshapes) on any loaded .glb!
+      const morphTargets = {};
+      meshes.forEach((m) => {
+        if (m.morphTargetDictionary && m.morphTargetInfluences) {
+          Object.entries(m.morphTargetDictionary).forEach(([name, idx]) => {
+            if (!morphTargets[name]) morphTargets[name] = [];
+            morphTargets[name].push({ mesh: m, idx });
+          });
+        }
+      });
+
       this.oppRoot.add(model);
-      this.rig = { model, bones, leftFingers, rightFingers, meshes, hats, beards, glasses, hatMat, hairMat };
+      this.rig = {
+        model, bones, leftFingers, rightFingers, meshes,
+        hats, beards, glasses, hatMat, hairMat,
+        customBrows, browL, browR, morphTargets,
+      };
       this.applyCharConfig(this.charConfig);
+      if (typeof this.onRigReady === 'function') this.onRigReady(this.rig);
     });
   }
 
@@ -505,15 +550,38 @@ export class GolYaPoochScene3D {
     this.rig.model.scale.setScalar(c.scale);
     this.rig.model.position.set(0, c.seatY, c.seatZ);
 
-    if (this.rig.bones.Head) this.rig.bones.Head.scale.setScalar(c.headScale || 1.0);
+    if (this.rig.bones.Head) {
+      const hs = c.headScale || 1.0;
+      this.rig.bones.Head.scale.set(hs * (c.headWidth || 1.0), hs * (c.headHeight || 1.0), hs);
+    }
     if (this.rig.bones.Spine2) this.rig.bones.Spine2.scale.set(c.shoulderWidth || 1.0, 1.0, 1.0);
 
-    // Toggle headwear, facial hair & glasses
+    // Toggle headwear, facial hair, glasses & custom sculpted eyebrows
     Object.entries(this.rig.hats).forEach(([k, g]) => { g.visible = c.hatStyle === k; });
     Object.entries(this.rig.beards).forEach(([k, g]) => { g.visible = c.beardStyle === k; });
     Object.entries(this.rig.glasses).forEach(([k, g]) => { g.visible = c.glassesStyle === k; });
     this.rig.hatMat.color.set(c.hatColor || '#b5956b');
     this.rig.hairMat.color.set(c.hairColor || '#d8d2c8');
+
+    this.rig.customBrows.visible = !!c.showCustomBrows;
+    const bh = 0.132 + (c.browHeight || 0);
+    const ba = c.browAngle || 0;
+    this.rig.browL.position.y = bh;
+    this.rig.browR.position.y = bh;
+    this.rig.browL.rotation.z = Math.PI / 2 + ba;
+    this.rig.browR.rotation.z = Math.PI / 2 - ba;
+
+    // Apply lighting sliders live
+    if (this.tableBounce && typeof c.bounceIntensity === 'number') this.tableBounce.intensity = c.bounceIntensity;
+    if (this.oppFaceLight && typeof c.faceKeyIntensity === 'number') this.oppFaceLight.intensity = c.faceKeyIntensity;
+
+    // Apply any discovered facial/body Morph Target blendshapes
+    if (c.morphValues && this.rig.morphTargets) {
+      Object.entries(c.morphValues).forEach(([mName, val]) => {
+        const list = this.rig.morphTargets[mName];
+        if (list) list.forEach(({ mesh, idx }) => { mesh.morphTargetInfluences[idx] = val; });
+      });
+    }
 
     const tint = new THREE.Color(c.tintColor || '#ffffff');
     this.rig.meshes.forEach((m) => {
@@ -697,13 +765,16 @@ export class GolYaPoochScene3D {
       const breathe = Math.sin(t * 1.6) * 0.025;
       const isSlamming = now < this.slamUntil;
 
-      // Upright torso & legs cleanly tucked down under the walnut table
+      // Full-body Hips, Spine & Leg Controls (driven directly by Studio sliders!)
+      if (bones.Hips) bones.Hips.rotation.set(c.hipsTilt || 0, 0, 0);
       if (bones.Spine) bones.Spine.rotation.set(c.spineLean + breathe, 0, 0);
       if (bones.Spine1) bones.Spine1.rotation.set(0.06 + breathe * 0.5, 0, 0);
-      if (bones.LeftUpLeg) bones.LeftUpLeg.rotation.set(0.15, 0, 0);
-      if (bones.RightUpLeg) bones.RightUpLeg.rotation.set(0.15, 0, 0);
-      if (bones.LeftLeg) bones.LeftLeg.rotation.set(0.25, 0, 0);
-      if (bones.RightLeg) bones.RightLeg.rotation.set(0.25, 0, 0);
+      if (bones.LeftUpLeg) bones.LeftUpLeg.rotation.set(c.upLegL ?? 0.15, 0, 0);
+      if (bones.RightUpLeg) bones.RightUpLeg.rotation.set(c.upLegR ?? 0.15, 0, 0);
+      if (bones.LeftLeg) bones.LeftLeg.rotation.set(c.kneeL ?? 0.25, 0, 0);
+      if (bones.RightLeg) bones.RightLeg.rotation.set(c.kneeR ?? 0.25, 0, 0);
+      if (bones.LeftFoot) bones.LeftFoot.rotation.set(c.footL || 0, 0, 0);
+      if (bones.RightFoot) bones.RightFoot.rotation.set(c.footR || 0, 0, 0);
 
       // Expressive Head tracking hovered/selected hand & mood!
       let headYaw = Math.sin(t * 0.65) * 0.14;
@@ -739,7 +810,7 @@ export class GolYaPoochScene3D {
         bones.RightForeArm.rotation.set(c.forearmBend, 0, -c.forearmIn);
       }
       if (bones.RightHand) {
-        const flip = stScreenL.open ? 1.55 : -0.15;
+        const flip = (stScreenL.open ? 1.55 : -0.15) + (c.wristL || 0);
         bones.RightHand.rotation.y += (flip - bones.RightHand.rotation.y) * 0.16;
       }
 
@@ -751,8 +822,19 @@ export class GolYaPoochScene3D {
         bones.LeftForeArm.rotation.set(c.forearmBend, 0, c.forearmIn);
       }
       if (bones.LeftHand) {
-        const flip = stScreenR.open ? -1.55 : 0.15;
+        const flip = (stScreenR.open ? -1.55 : 0.15) + (c.wristR || 0);
         bones.LeftHand.rotation.y += (flip - bones.LeftHand.rotation.y) * 0.16;
+      }
+
+      // Apply surgical per-bone custom overrides (for ALL 52 skeleton bones in the Pro Rig Inspector!)
+      if (c.boneOverrides) {
+        Object.entries(c.boneOverrides).forEach(([bName, ov]) => {
+          const bn = bones[bName];
+          if (!bn || !ov) return;
+          if (ov.rx) bn.rotation.x += ov.rx;
+          if (ov.ry) bn.rotation.y += ov.ry;
+          if (ov.rz) bn.rotation.z += ov.rz;
+        });
       }
 
       // Curl all 30 REAL FINGER BONES into fists when closed, uncurl when open!
