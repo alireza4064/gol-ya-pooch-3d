@@ -846,7 +846,6 @@ export class GolYaPoochScene3D {
       this.curlSmooth.opp_right += (tCurlR - this.curlSmooth.opp_right) * 0.18;
 
       const zAxis = new THREE.Vector3(0, 0, 1);
-      const qTmp = new THREE.Quaternion();
       rightFingers.forEach((f) => {
         const ang = -this.curlSmooth.opp_left * (f.isThumb ? 0.65 : 1.15);
         qTmp.setFromAxisAngle(zAxis, ang);
